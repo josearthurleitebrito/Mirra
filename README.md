@@ -1,6 +1,6 @@
 # Mirra
 
-Aplicação web local leve para espelhar a tela do PC (**Monitor 1** + **áudio do sistema**) diretamente para o navegador de uma **Smart TV** na mesma rede local (Wi-Fi/LAN), utilizando **WebRTC peer-to-peer** nativo com prioridade para o codec **H.264** e mínima latência.
+Aplicação web local leve para espelhar a tela do PC (**Monitor 1** + **áudio do sistema em estéreo 256 kbps**) diretamente para o navegador de uma **Smart TV** na mesma rede local (Wi-Fi / LAN), utilizando **WebRTC peer-to-peer** nativo em **1080p · 60 Hz** (**H.264 Level 4.2** acelerado por hardware) com mínima latência.
 
 ## Requisitos
 
@@ -15,28 +15,30 @@ npm install
 npm start
 ```
 
-Ao iniciar, o terminal exibirá automaticamente os dois endereços:
+Ao iniciar, o terminal exibirá automaticamente os endereços:
 
-- **No PC (Emissor):** `http://localhost:3000` (ou `http://localhost:3000/sender`)
-- **Na Smart TV (Receptor):** `http://<SEU_IP_LOCAL>:3000/tv`
+- **PC (Emissor):** `http://localhost:3000` (ou `http://localhost:3000/sender`)
+- **Smart TV (Acesso Rápido Auto):** `http://<SEU_IP_LOCAL>:3000` (ou `/tv`)
+- **Visual & UI Kit:** `http://localhost:3000/kit`
 
 ## Passo a Passo de Uso
 
-1. **No PC**, abra `http://localhost:3000` *(importante usar o navegador do sistema como Chrome/Edge/Brave em `localhost` para liberar `getDisplayMedia` sem HTTPS)*.
-2. **Na Smart TV**, abra o navegador e digite apenas `http://<IP_LOCAL>:3000` (o sistema detecta automaticamente que é uma TV/receptor e abre o modo tela cheia; você também pode escanear o QR Code ou acessar `/tv`).
-3. Ambos os aparelhos exibem automaticamente **qual dispositivo está conectado na outra ponta** (modelo/SO da Smart TV, celular ou PC + Hostname) e contam com um **Menu Unificado** completo:
-   - **No PC (`/sender`):** abas *Transmitir*, *Dispositivos* (reconectar/desconectar receptores), *QR & Rede* (seleção de placa de rede IPv4), *Diagnóstico* e troca rápida para *Modo Receptor*.
-   - **Na Smart TV (`/tv`):** botão *☰ Menu* retrátil com controle de som, volume, tela cheia, ajuste de proporção (*Conter*, *Preencher*, *Esticar*), reconexão rápida e alternância de modo.
-4. **No PC**, clique em **Iniciar Espelhamento**, selecione **Tela Cheia → Monitor 1** e marque **Compartilhar áudio do sistema**.
-5. **Na Smart TV**, pressione **OK** no botão central **Conectar e Ativar Áudio / Tela Cheia**.
+1. **No PC**, abra `http://localhost:3000` no Chrome, Edge ou Brave *(obrigatório `localhost` para o navegador permitir `getDisplayMedia` sem exigir HTTPS)*.
+2. **Na Smart TV**, abra o navegador e digite `http://<IP_LOCAL>:3000` (o servidor detecta automaticamente a TV e abre a tela receptora; também é possível ler o QR Code).
+3. **No PC**, escolha um dos perfis de sinal (*1080p · 60 Hz*, *Baixa Latência*, *Nitidez Texto* ou *Alcance Wi-Fi*), clique em **Iniciar Espelhamento**, selecione **Tela cheia → Tela 1** e ative a chave **Compartilhar também o áudio do sistema**.
+4. **Na Smart TV**, pressione **OK** no botão central **Conectar e Ativar Áudio / Tela Cheia**.
+
+## Rotas e Recursos
+
+- `/sender` — Painel clean do emissor com detecção mútua de dispositivos, telemetria em tempo real (resolução, FPS, codec e Mbps), seletor de placa de rede IPv4 e botão **Testar 1080p · 60Hz** na aba *Sistema*.
+- `/tv` — Tela receptora `#000000` em tela cheia com reconexão automática e menu lateral retrátil (som, volume, tela cheia e ajuste de proporção *Conter*, *Preencher* ou *Esticar*).
+- `/kit` — Documentação visual do ícone oficial, logotipo, paleta de sinal e componentes (`ui-kit.css`).
 
 ## Liberando a Porta 3000 no Firewall do Windows
 
-Caso o navegador da Smart TV não consiga carregar `http://<IP_LOCAL>:3000/tv`:
+Caso o navegador da Smart TV não consiga carregar `http://<IP_LOCAL>:3000`:
 
 ### Opção 1 — PowerShell (como Administrador)
-
-Abra o PowerShell como **Administrador** e execute:
 
 ```powershell
 New-NetFirewallRule -DisplayName "Mirra - Porta 3000 (LAN)" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow -Profile Private,Domain
@@ -48,5 +50,3 @@ New-NetFirewallRule -DisplayName "Mirra - Porta 3000 (LAN)" -Direction Inbound -
 2. Clique em **Regras de Entrada** → **Nova Regra...**.
 3. Escolha **Porta** → **TCP** → portas locais específicas: `3000`.
 4. Selecione **Permitir a conexão**, mantenha o perfil **Particular (Privado)** marcado e conclua.
-
-> **Dica:** Certifique-se também nas configurações de rede do Windows de que sua conexão Wi-Fi/Ethernet está configurada como **Rede Privada** (e não Pública), para que dispositivos da mesma casa possam se comunicar.
