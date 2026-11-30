@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mirra — Smart TV</title>
+  <title>Mirra — Smart TV &amp; Receptor</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%232563eb'/></svg>" />
   <link rel="stylesheet" href="/css/tv.css" />
 </head>
@@ -11,7 +11,18 @@
   <div class="stage" id="stage">
     <video id="tvVideo" autoplay muted playsinline webkit-playsinline></video>
 
-    <div class="overlay" id="waitingOverlay">
+    <!-- Botão flutuante do Menu (oculta automaticamente durante reprodução inativa) -->
+    <button type="button" class="menu-trigger" id="btnToggleMenu" aria-label="Abrir menu">
+      &#9776; Menu
+    </button>
+
+    <!-- Tela de Espera / Ativação de Áudio -->
+    <div class="overlay waiting-bg" id="waitingOverlay">
+      <div class="devices-badges">
+        <span class="device-pill" id="tvSelfBadge">Detectando este aparelho...</span>
+        <span class="device-pill muted" id="tvSenderBadge">Buscando PC na rede...</span>
+      </div>
+
       <p class="waiting-text" id="waitingText">Aguardando transmissão do PC...</p>
 
       <button type="button" class="activate-btn" id="btnActivate" autofocus>
@@ -20,9 +31,66 @@
 
       <p class="sub-status" id="subStatus">Conectando ao servidor local...</p>
     </div>
+
+    <!-- Menu Retrátil Completo (Controle Remoto / Mouse) -->
+    <aside class="tv-menu hidden" id="tvMenuPanel" aria-label="Menu de controle da TV">
+      <div class="tv-menu-header">
+        <h2>Menu Mirra</h2>
+        <button type="button" class="menu-close-btn" id="btnCloseMenu">Fechar &times;</button>
+      </div>
+
+      <div class="tv-menu-section">
+        <span class="section-label">Dispositivos Identificados</span>
+        <div class="info-box">
+          <div>
+            <small>Este Aparelho (Receptor)</small>
+            <strong id="menuSelfDevice">--</strong>
+          </div>
+          <div>
+            <small>Emissor na Rede (PC)</small>
+            <strong id="menuSenderDevice">--</strong>
+          </div>
+          <div>
+            <small>Status da Transmissão</small>
+            <strong id="menuStreamInfo">Aguardando</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="tv-menu-section">
+        <span class="section-label">Áudio &amp; Imagem</span>
+        <div class="menu-actions-grid">
+          <button type="button" class="menu-action-btn" id="btnMenuMute">
+            Ativar Som
+          </button>
+          <button type="button" class="menu-action-btn" id="btnMenuFullscreen">
+            Tela Cheia
+          </button>
+          <button type="button" class="menu-action-btn" id="btnMenuFit">
+            Ajuste: Conter (16:9)
+          </button>
+          <button type="button" class="menu-action-btn" id="btnMenuVolume">
+            Volume: 100%
+          </button>
+        </div>
+      </div>
+
+      <div class="tv-menu-section">
+        <span class="section-label">Navegação &amp; Conexão</span>
+        <div class="menu-actions-col">
+          <button type="button" class="menu-action-btn" id="btnMenuReconnect">
+            Reconectar Vídeo Agora
+          </button>
+          <a href="/sender" class="menu-action-btn link-btn" id="linkSwitchToSender">
+            Ir para Painel Emissor (PC)
+          </a>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/device-detector.js"></script>
   <script src="/js/tv.js"></script>
 </body>
 </html>

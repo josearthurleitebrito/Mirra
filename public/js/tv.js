@@ -3,9 +3,27 @@
     iceServers: []
   };
 
-  // Pequeno WAV silencioso para destravar política de áudio do navegador no clique do controle remoto
   const SILENT_WAV_DATA_URI =
     'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  const FIT_MODES = [
+    { cls: '', label: 'Ajuste: Conter (16:9)' },
+    { cls: 'fit-cover', label: 'Ajuste: Preencher' },
+    { cls: 'fit-fill', label: 'Ajuste: Esticar' }
+  ];
+
+  const VOLUME_STEPS = [1.0, 0.75, 0.5, 0.25];
+
+  const myDevice = window.MirraDevice
+    ? window.MirraDevice.detect()
+    : {
+        kind: 'tv',
+        deviceName: 'Smart TV / Receptor',
+        osName: 'TV',
+        browser: 'Navegador',
+        label: 'Receptor Web',
+        resolution: `${window.innerWidth}x${window.innerHeight}`
+      };
 
   const socket = io({
     reconnection: true,
@@ -19,26 +37,100 @@
   const waitingText = document.getElementById('waitingText');
   const btnActivate = document.getElementById('btnActivate');
   const subStatus = document.getElementById('subStatus');
+  const tvSelfBadge = document.getElementById('tvSelfBadge');
+  const tvSenderBadge = document.getElementById('tvSenderBadge');
+
+  // Menu da TV
+  const btnToggleMenu = document.getElementById('btnToggleMenu');
+  const tvMenuPanel = document.getElementById('tvMenuPanel');
+  const btnCloseMenu = document.getElementById('btnCloseMenu');
+  const menuSelfDevice = document.getElementById('menuSelfDevice');
+  const menuSenderDevice = document.getElementById('menuSenderDevice');
+  const menuStreamInfo = document.getElementById('menuStreamInfo');
+  const btnMenuMute = document.getElementById('btnMenuMute');
+  const btnMenuFullscreen = document.getElementById('btnMenuFullscreen');
+  const btnMenuFit = document.getElementById('btnMenuFit');
+  const btnMenuVolume = document.getElementById('btnMenuVolume');
+  const btnMenuReconnect = document.getElementById('btnMenuReconnect');
 
   let pc = null;
   let remoteStream = null;
   let pendingCandidates = [];
   let currentSenderIp = null;
+  let senderSummary = null;
   let isStreamActive = false;
   let audioUnlockedByUser = false;
   let reconnectTimer = null;
-  let cursorTimer = null;
+  let idleTimer = null;
+  let fitIndex = 0;
+  let volumeIndex = 0;
 
-  waitingOverlay.classList.add('waiting-bg');
+  function renderDeviceIdentities() {
+    const selfLabel = `${myDevice.deviceName} • ${myDevice.browser}`;
+    tvSelfBadge.textContent = `Este aparelho: ${selfLabel}`;
+    menuSelfDevice.textContent = `${selfLabel} (${myDevice.resolution})`;
+
+    if (senderSummary && senderSummary.connected) {
+      const sDev = senderSummary.device;
+      const pcLabel = sDev
+        ? `${sDev.deviceName} • ${sDev.browser}`
+        : senderSummary.hostName || 'PC Conectado';
+      tvSenderBadge.textContent = `Emissor: ${pcLabel}`;
+      tvSenderBadge.classList.add('online');
+      tvSenderBadge.classList.remove('muted');
+      menuSenderDevice.textContent = `${pcLabel} (${senderSummary.ip || 'LAN'})`;
+
+      if (senderSummary.isStreaming && senderSummary.streamMeta) {
+        const meta = senderSummary.streamMeta;
+        menuStreamInfo.textContent = `${meta.qualityLabel || 'Ativo'} • ${
+          meta.hasAudio ? 'Com áudio' : 'Somente vídeo'
+        }`;
+      } else {
+        menuStreamInfo.textContent = isStreamActive ? 'Recebendo vídeo' : 'Conectado (em espera)';
+      }
+    } else {
+      const hostHint = (senderSummary && senderSummary.hostName) ? ` (${senderSummary.hostName})` : '';
+      tvSenderBadge.textContent = `Emissor${hostHint}: aguardando painel do PC`;
+      tvSenderBadge.classList.remove('online');
+      tvSenderBadge.classList.add('muted');
+      menuSenderDevice.textContent = `Aguardando abertura do painel no PC${hostHint}`;
+      menuStreamInfo.textContent = 'Inativo';
+    }
+
+    btnMenuMute.textContent = tvVideo.muted ? 'Ativar Som' : 'Silenciar Som';
+  }
 
   function focusActivateButton() {
-    if (!btnActivate.classList.contains('hidden') && !waitingOverlay.classList.contains('hidden')) {
+    if (
+      tvMenuPanel.classList.contains('hidden') &&
+      !btnActivate.classList.contains('hidden') &&
+      !waitingOverlay.classList.contains('hidden')
+    ) {
       try {
         btnActivate.focus();
-      } catch (_err) {
-        // Ignora caso o navegador da TV não aceite foco programático imediato
-      }
+      } catch (_err) {}
     }
+  }
+
+  function toggleFullscreen() {
+    const docEl = document.documentElement;
+    const isFullscreen =
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.msFullscreenElement;
+
+    if (isFullscreen) {
+      const exit =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen ||
+        document.msExitFullscreen;
+      if (typeof exit === 'function') {
+        exit.call(document).catch?.(() => {});
+      }
+      return;
+    }
+
+    requestTvFullscreen();
   }
 
   function requestTvFullscreen() {
@@ -62,21 +154,19 @@
           result.catch(() => {});
         }
         return;
-      } catch (_err) {
-        // Tenta fallback no elemento de vídeo
-      }
+      } catch (_err) {}
     }
 
     if (typeof tvVideo.webkitEnterFullscreen === 'function') {
       try {
         tvVideo.webkitEnterFullscreen();
-      } catch (_err) {
-        // Sem suporte a fullscreen programático
-      }
+      } catch (_err) {}
     }
   }
 
   function updateOverlayUi() {
+    renderDeviceIdentities();
+
     if (isStreamActive) {
       waitingOverlay.classList.remove('waiting-bg');
 
@@ -86,7 +176,7 @@
         waitingOverlay.classList.remove('hidden');
         waitingText.textContent = 'Transmissão recebida!';
         btnActivate.classList.remove('hidden');
-        subStatus.textContent = 'Pressione OK no controle remoto para ativar o som e a tela cheia';
+        subStatus.textContent = 'Pressione OK no controle remoto para liberar o som e a tela cheia';
         focusActivateButton();
       }
     } else {
@@ -96,7 +186,8 @@
 
       if (audioUnlockedByUser) {
         btnActivate.classList.add('hidden');
-        subStatus.textContent = 'Áudio liberado — a imagem abrirá automaticamente quando o PC transmitir';
+        subStatus.textContent =
+          'Áudio liberado — a imagem abrirá automaticamente assim que o PC iniciar';
       } else {
         btnActivate.classList.remove('hidden');
         subStatus.textContent = socket.connected
@@ -105,6 +196,8 @@
         focusActivateButton();
       }
     }
+
+    resetIdleAutoHide();
   }
 
   async function tryPlayVideo() {
@@ -112,13 +205,12 @@
 
     if (audioUnlockedByUser) {
       tvVideo.muted = false;
-      tvVideo.volume = 1.0;
+      tvVideo.volume = VOLUME_STEPS[volumeIndex];
       try {
         await tvVideo.play();
         updateOverlayUi();
         return;
       } catch (_err) {
-        // Alguns navegadores de TV exigem novo clique após anexar MediaStream com áudio
         audioUnlockedByUser = false;
       }
     }
@@ -126,39 +218,50 @@
     tvVideo.muted = true;
     try {
       await tvVideo.play();
-    } catch (_err) {
-      // Aguardará clique no botão central
-    }
+    } catch (_err) {}
     updateOverlayUi();
   }
 
-  async function handleActivateClick() {
+  async function unlockAudioAndFullscreen() {
     audioUnlockedByUser = true;
     requestTvFullscreen();
 
-    // Destrava contexto de áudio na sessão do navegador caso o stream ainda não tenha chegado
     try {
       const unlockAudio = new Audio(SILENT_WAV_DATA_URI);
       unlockAudio.volume = 0.01;
       await unlockAudio.play().catch(() => {});
-    } catch (_err) {
-      // Ignora em navegadores sem suporte a data URI WAV
-    }
+    } catch (_err) {}
 
     tvVideo.muted = false;
-    tvVideo.volume = 1.0;
+    tvVideo.volume = VOLUME_STEPS[volumeIndex];
 
     if (tvVideo.srcObject) {
-      try {
-        await tvVideo.play();
-      } catch (_err) {
-        // Mantém tentativa quando o stream estabilizar
-      }
+      await tvVideo.play().catch(() => {});
     } else {
       socket.emit('tv-request-stream');
     }
 
+    socket.emit('tv-update-state', {
+      audioReady: true,
+      device: myDevice
+    });
+
     updateOverlayUi();
+  }
+
+  function openMenu() {
+    tvMenuPanel.classList.remove('hidden');
+    stage.classList.remove('idle-playback');
+    renderDeviceIdentities();
+    try {
+      btnCloseMenu.focus();
+    } catch (_err) {}
+  }
+
+  function closeMenu() {
+    tvMenuPanel.classList.add('hidden');
+    resetIdleAutoHide();
+    focusActivateButton();
   }
 
   function clearReconnectTimer() {
@@ -195,15 +298,9 @@
 
     try {
       await targetPc.addIceCandidate(new RTCIceCandidate(candidateInit));
-    } catch (_err) {
-      // Ignora candidato obsoleto
-    }
+    } catch (_err) {}
 
-    if (
-      peerIp &&
-      candidateInit.candidate &&
-      /[a-z0-9-]+\.local/i.test(candidateInit.candidate)
-    ) {
+    if (peerIp && candidateInit.candidate && /[a-z0-9-]+\.local/i.test(candidateInit.candidate)) {
       const ipCandidateStr = candidateInit.candidate.replace(/[a-z0-9-]+\.local/gi, peerIp);
       try {
         await targetPc.addIceCandidate(
@@ -212,9 +309,7 @@
             candidate: ipCandidateStr
           })
         );
-      } catch (_err) {
-        // Candidato suplementar opcional
-      }
+      } catch (_err) {}
     }
   }
 
@@ -227,8 +322,12 @@
     }, 2500);
   }
 
+  // Eventos Socket.io
   socket.on('connect', () => {
-    socket.emit('register-tv');
+    socket.emit('register-tv', {
+      device: myDevice,
+      audioReady: audioUnlockedByUser
+    });
     updateOverlayUi();
   });
 
@@ -236,14 +335,22 @@
     cleanupPeerConnection(true);
   });
 
-  socket.on('tv-registered', ({ serverIp, isSenderStreaming }) => {
-    if (serverIp) {
-      currentSenderIp = serverIp;
-    }
-    if (!isSenderStreaming) {
-      isStreamActive = false;
-    }
+  socket.on('force-disconnected', () => {
+    cleanupPeerConnection(true);
+    waitingText.textContent = 'Desconectado pelo painel do PC';
+    subStatus.textContent = 'Recarregue a página ou clique em Reconectar no Menu para voltar';
+  });
+
+  socket.on('tv-registered', ({ serverIp, isSenderStreaming, sender }) => {
+    if (serverIp) currentSenderIp = serverIp;
+    if (sender) senderSummary = sender;
+    if (!isSenderStreaming) isStreamActive = false;
     updateOverlayUi();
+  });
+
+  socket.on('sender-info', (sender) => {
+    senderSummary = sender;
+    renderDeviceIdentities();
   });
 
   socket.on('stream-available', () => {
@@ -256,10 +363,7 @@
 
   socket.on('webrtc-offer', async ({ senderId, senderIp, sdp }) => {
     if (!senderId || !sdp) return;
-
-    if (senderIp) {
-      currentSenderIp = senderIp;
-    }
+    if (senderIp) currentSenderIp = senderIp;
 
     cleanupPeerConnection(false);
 
@@ -346,27 +450,96 @@
     await addCandidateWithLanFallback(pc, candidate, peerIp || currentSenderIp);
   });
 
-  btnActivate.addEventListener('click', handleActivateClick);
+  // Controles do Botão Central & Menu Retrátil
+  btnActivate.addEventListener('click', unlockAudioAndFullscreen);
 
-  // Permite ativar pelo botão OK / Enter do controle remoto mesmo se o foco sair do botão
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !waitingOverlay.classList.contains('hidden') && !btnActivate.classList.contains('hidden')) {
-      event.preventDefault();
-      handleActivateClick();
+  btnToggleMenu.addEventListener('click', () => {
+    if (tvMenuPanel.classList.contains('hidden')) {
+      openMenu();
+    } else {
+      closeMenu();
     }
   });
 
-  // Oculta o ponteiro do controle após inatividade durante a reprodução
-  function resetCursorAutoHide() {
-    stage.classList.remove('hide-cursor');
-    if (cursorTimer) clearTimeout(cursorTimer);
-    cursorTimer = setTimeout(() => {
-      if (isStreamActive && waitingOverlay.classList.contains('hidden')) {
-        stage.classList.add('hide-cursor');
+  btnCloseMenu.addEventListener('click', closeMenu);
+
+  btnMenuMute.addEventListener('click', async () => {
+    if (tvVideo.muted) {
+      await unlockAudioAndFullscreen();
+    } else {
+      tvVideo.muted = true;
+      renderDeviceIdentities();
+    }
+  });
+
+  btnMenuFullscreen.addEventListener('click', () => {
+    toggleFullscreen();
+  });
+
+  btnMenuFit.addEventListener('click', () => {
+    fitIndex = (fitIndex + 1) % FIT_MODES.length;
+    tvVideo.classList.remove('fit-cover', 'fit-fill');
+    if (FIT_MODES[fitIndex].cls) {
+      tvVideo.classList.add(FIT_MODES[fitIndex].cls);
+    }
+    btnMenuFit.textContent = FIT_MODES[fitIndex].label;
+  });
+
+  btnMenuVolume.addEventListener('click', () => {
+    volumeIndex = (volumeIndex + 1) % VOLUME_STEPS.length;
+    tvVideo.volume = VOLUME_STEPS[volumeIndex];
+    btnMenuVolume.textContent = `Volume: ${Math.round(VOLUME_STEPS[volumeIndex] * 100)}%`;
+  });
+
+  btnMenuReconnect.addEventListener('click', () => {
+    if (!socket.connected) {
+      socket.connect();
+    }
+    socket.emit('register-tv', {
+      device: myDevice,
+      audioReady: audioUnlockedByUser
+    });
+    socket.emit('tv-request-stream');
+    closeMenu();
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !tvMenuPanel.classList.contains('hidden')) {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+
+    if (
+      event.key === 'Enter' &&
+      tvMenuPanel.classList.contains('hidden') &&
+      !waitingOverlay.classList.contains('hidden') &&
+      !btnActivate.classList.contains('hidden') &&
+      document.activeElement !== btnToggleMenu
+    ) {
+      event.preventDefault();
+      unlockAudioAndFullscreen();
+    }
+  });
+
+  function resetIdleAutoHide() {
+    stage.classList.remove('idle-playback');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (
+        isStreamActive &&
+        waitingOverlay.classList.contains('hidden') &&
+        tvMenuPanel.classList.contains('hidden')
+      ) {
+        stage.classList.add('idle-playback');
       }
     }, 3000);
   }
 
-  window.addEventListener('mousemove', resetCursorAutoHide);
-  window.addEventListener('load', focusActivateButton);
+  window.addEventListener('mousemove', resetIdleAutoHide);
+  window.addEventListener('touchstart', resetIdleAutoHide, { passive: true });
+  window.addEventListener('load', () => {
+    renderDeviceIdentities();
+    focusActivateButton();
+  });
 })();

@@ -3,114 +3,278 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mirra — Emissor PC</title>
+  <title>Mirra — Painel &amp; Menu Central</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%233b82f6'/></svg>" />
   <link rel="stylesheet" href="/css/sender.css" />
 </head>
 <body>
-  <main class="container">
-    <header class="header">
+  <div class="app-shell">
+    <!-- Barra Superior + Menu Unificado -->
+    <header class="topbar">
       <div class="brand">
         <span class="brand-dot" id="streamDot"></span>
         <div>
           <h1>Mirra</h1>
-          <p class="subtitle">Espelhamento local de tela e áudio via WebRTC (LAN)</p>
+          <p class="subtitle" id="hostSubtitle">Espelhamento local inteligente via WebRTC</p>
         </div>
       </div>
 
-      <div class="status-group">
-        <div class="status-pill" id="tvStatusPill">
-          <span class="status-indicator" id="tvStatusDot"></span>
-          <span id="tvStatusText">Nenhuma TV conectada</span>
-        </div>
-      </div>
+      <nav class="main-menu" aria-label="Menu principal">
+        <button type="button" class="menu-tab active" data-tab="transmitir">
+          Transmitir
+        </button>
+        <button type="button" class="menu-tab" data-tab="dispositivos">
+          Dispositivos <span class="tab-count" id="menuTvCount">0</span>
+        </button>
+        <button type="button" class="menu-tab" data-tab="conectar">
+          QR &amp; Rede
+        </button>
+        <button type="button" class="menu-tab" data-tab="diagnostico">
+          Diagnóstico
+        </button>
+        <a href="/tv" class="menu-tab menu-link" title="Alternar este aparelho para tela receptora (Modo TV)">
+          Modo Receptor (TV)
+        </a>
+      </nav>
     </header>
 
-    <div class="alert-banner hidden" id="secureContextWarning">
-      <strong>Atenção:</strong> Para o navegador liberar captura de tela e áudio sem HTTPS, acesse este painel via
-      <a href="http://localhost:3000">http://localhost:3000</a> no próprio PC.
-    </div>
-
-    <div class="alert-banner error hidden" id="errorBanner"></div>
-
-    <section class="grid">
-      <!-- Painel de Captura e Controles -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Transmissão do PC</h2>
-          <span class="stream-badge" id="streamStateBadge">Inativo</span>
+    <main class="container">
+      <!-- Aviso automático caso esteja em WebView interno (ex: Antigravity / Electron) -->
+      <div class="alert-banner webview-alert hidden" id="webviewWarning">
+        <div class="alert-content">
+          <strong>Navegador interno detectado (<span id="webviewName">WebView</span>):</strong>
+          Navegadores embutidos em IDEs bloqueiam a janela do sistema para captura de tela. Abra no Chrome, Edge ou Brave para transmitir.
         </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btnOpenExternalBrowser">
+          Abrir no Navegador do PC
+        </button>
+      </div>
 
-        <div class="controls-row">
-          <div class="field">
-            <label for="qualitySelect">Qualidade / Taxa de quadros</label>
-            <select id="qualitySelect">
-              <option value="720p30">720p 30fps (Menor uso de rede)</option>
-              <option value="1080p30" selected>1080p 30fps (Recomendado)</option>
-              <option value="1080p60">1080p 60fps (Alta fluidez)</option>
-            </select>
-          </div>
-
-          <div class="actions">
-            <button type="button" class="btn btn-primary" id="btnStart">
-              Iniciar Espelhamento
-            </button>
-            <button type="button" class="btn btn-danger hidden" id="btnStop">
-              Parar Transmissão
-            </button>
-          </div>
-        </div>
-
-        <p class="hint">
-          Na janela do navegador, selecione a aba <strong>Tela Cheia &rarr; Monitor 1</strong> e ative
-          <strong>Compartilhar áudio do sistema</strong>.
-        </p>
-
-        <div class="preview-wrapper">
-          <video id="previewVideo" autoplay muted playsinline></video>
-          <div class="preview-placeholder" id="previewPlaceholder">
-            <span>Preview local desativado</span>
-            <small>Inicie o espelhamento para visualizar a captura (sempre mutado no PC)</small>
-          </div>
-          <div class="preview-meta hidden" id="previewMeta">
-            <span id="previewResolution">--</span>
-            <span id="previewAudioStatus">--</span>
-          </div>
+      <!-- Aviso caso aberto fora de localhost sem HTTPS -->
+      <div class="alert-banner hidden" id="secureContextWarning">
+        <div class="alert-content">
+          <strong>Acesso fora de localhost:</strong> Para liberar captura de tela sem HTTPS no PC, acesse por
+          <a href="http://localhost:3000/sender">http://localhost:3000/sender</a>.
         </div>
       </div>
 
-      <!-- Painel de Acesso da Smart TV -->
-      <aside class="card tv-card">
-        <div class="card-header">
-          <h2>Acesso na Smart TV</h2>
+      <!-- Sugestão caso aberto em uma TV/Celular -->
+      <div class="alert-banner info hidden" id="receiverSuggestionBanner">
+        <div class="alert-content">
+          Detectamos que você está em <strong id="suggestedDeviceLabel">uma Smart TV / Celular</strong>. Deseja ir para a tela receptora?
+        </div>
+        <a href="/tv" class="btn btn-primary btn-sm">Ir para Modo TV</a>
+      </div>
+
+      <div class="alert-banner error hidden" id="errorBanner"></div>
+
+      <!-- Resumo Rápido de Ambos os Dispositivos -->
+      <section class="devices-pair" aria-label="Dispositivos detectados">
+        <div class="device-chip">
+          <span class="device-role-label">Este Dispositivo (Emissor)</span>
+          <strong id="localDeviceTitle">Detectando dispositivo...</strong>
+          <small id="localDeviceMeta">--</small>
         </div>
 
-        <p class="tv-instructions">
-          Abra o navegador da sua Smart TV (na mesma rede Wi-Fi) e digite o endereço abaixo ou escaneie o QR Code:
-        </p>
+        <div class="pair-arrow" aria-hidden="true">&rarr;</div>
 
-        <div class="url-box">
-          <code id="tvUrlText">Carregando IP...</code>
-          <button type="button" class="btn-copy" id="btnCopyUrl" title="Copiar endereço da TV">
-            Copiar
-          </button>
+        <button type="button" class="device-chip clickable-chip" id="receiverSummaryChip">
+          <div class="chip-top-row">
+            <span class="device-role-label">Receptor Conectado</span>
+            <span class="status-indicator" id="tvStatusDot"></span>
+          </div>
+          <strong id="remoteDeviceTitle">Aguardando Smart TV ou dispositivo...</strong>
+          <small id="remoteDeviceMeta">Clique para gerenciar dispositivos conectados</small>
+        </button>
+      </section>
+
+      <!-- ABA 1: TRANSMITIR -->
+      <section class="tab-panel active" id="tab-transmitir">
+        <div class="grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Controle de Transmissão</h2>
+              <span class="stream-badge" id="streamStateBadge">Inativo</span>
+            </div>
+
+            <div class="controls-grid">
+              <div class="field">
+                <label for="qualitySelect">Qualidade / Taxa de quadros</label>
+                <select id="qualitySelect">
+                  <option value="720p30">720p 30fps (Menor uso de rede)</option>
+                  <option value="1080p30" selected>1080p 30fps (Recomendado)</option>
+                  <option value="1080p60">1080p 60fps (Alta fluidez)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="codecSelect">Codec de Vídeo</label>
+                <select id="codecSelect">
+                  <option value="h264" selected>H.264 (Melhor p/ Smart TV)</option>
+                  <option value="auto">Automático (VP8 / VP9 / H.264)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="audioToggleSelect">Áudio do Sistema</label>
+                <select id="audioToggleSelect">
+                  <option value="on" selected>Compartilhar áudio do PC</option>
+                  <option value="off">Somente vídeo (sem som)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="actions-bar">
+              <button type="button" class="btn btn-primary btn-lg" id="btnStart">
+                Iniciar Espelhamento
+              </button>
+              <button type="button" class="btn btn-danger btn-lg hidden" id="btnStop">
+                Parar Transmissão
+              </button>
+            </div>
+
+            <p class="hint">
+              Na janela que abrir, escolha <strong>Tela Cheia &rarr; Monitor 1</strong> e marque
+              <strong>Compartilhar áudio do sistema</strong>.
+            </p>
+
+            <div class="preview-wrapper">
+              <video id="previewVideo" autoplay muted playsinline></video>
+              <div class="preview-placeholder" id="previewPlaceholder">
+                <span>Preview local desativado</span>
+                <small>O preview permanece mutado no PC para evitar eco</small>
+              </div>
+              <div class="preview-meta hidden" id="previewMeta">
+                <span id="previewResolution">--</span>
+                <span id="previewAudioStatus">--</span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="card tv-card">
+            <div class="card-header">
+              <h2>Conectar Smart TV</h2>
+            </div>
+
+            <p class="tv-instructions">
+              Digite no navegador da TV (ele detecta a TV automaticamente) ou escaneie o QR Code:
+            </p>
+
+            <div class="url-box">
+              <code id="tvUrlText">Carregando IP...</code>
+              <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
+            </div>
+
+            <div class="qr-wrapper">
+              <img id="qrCodeImg" alt="QR Code para abrir a rota /tv" class="hidden" />
+              <div id="qrLoading" class="qr-loading">Gerando QR Code...</div>
+            </div>
+
+            <ul class="steps-list">
+              <li>1. Abra o link acima na Smart TV (mesmo Wi-Fi).</li>
+              <li>2. Clique em <strong>Iniciar Espelhamento</strong> neste PC.</li>
+              <li>3. Na TV, aperte <strong>OK</strong> no botão central para som + tela cheia.</li>
+            </ul>
+          </aside>
         </div>
+      </section>
 
-        <div class="qr-wrapper">
-          <img id="qrCodeImg" alt="QR Code para abrir a rota /tv" class="hidden" />
-          <div id="qrLoading" class="qr-loading">Gerando QR Code...</div>
+      <!-- ABA 2: DISPOSITIVOS -->
+      <section class="tab-panel" id="tab-dispositivos">
+        <div class="grid devices-tab-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Emissor (Este Aparelho)</h2>
+              <span class="pill-tag">Origem</span>
+            </div>
+            <div class="device-detail-list" id="senderDetailsBox"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Receptores Conectados</h2>
+              <span class="pill-tag" id="receiversCountBadge">0 conectados</span>
+            </div>
+            <div id="receiversList" class="receivers-list">
+              <p class="empty-state">Nenhum receptor conectado no momento. Abra a URL na Smart TV ou outro dispositivo.</p>
+            </div>
+          </div>
         </div>
+      </section>
 
-        <ul class="steps-list">
-          <li>1. Acesse o endereço acima no navegador da TV.</li>
-          <li>2. Clique em <strong>Iniciar Espelhamento</strong> neste PC.</li>
-          <li>3. Na TV, clique no botão central para ativar o áudio e a tela cheia.</li>
-        </ul>
-      </aside>
-    </section>
-  </main>
+      <!-- ABA 3: QR & REDE -->
+      <section class="tab-panel" id="tab-conectar">
+        <div class="card">
+          <div class="card-header">
+            <h2>Configuração de Rede Local &amp; Acesso Rápido</h2>
+          </div>
+
+          <div class="network-grid">
+            <div>
+              <div class="field" style="margin-bottom: 16px;">
+                <label for="interfaceSelect">Interface de Rede (IPv4 detectado)</label>
+                <select id="interfaceSelect"></select>
+              </div>
+
+              <div class="field" style="margin-bottom: 12px;">
+                <label>Link curto com detecção automática de TV</label>
+                <div class="url-box" style="margin-bottom: 0;">
+                  <code id="shortTvUrlText">--</code>
+                  <button type="button" class="btn-copy" id="btnCopyShortUrl">Copiar</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Link direto do Receptor (/tv)</label>
+                <div class="url-box" style="margin-bottom: 0;">
+                  <code id="directTvUrlText">--</code>
+                  <button type="button" class="btn-copy" id="btnCopyDirectUrl">Copiar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="qr-large-box">
+              <div class="qr-wrapper qr-lg">
+                <img id="qrCodeImgLarge" alt="QR Code ampliado da TV" class="hidden" />
+              </div>
+              <small class="text-muted">Aponte a câmera ou leitor para abrir direto no receptor</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: DIAGNÓSTICO & FIREWALL -->
+      <section class="tab-panel" id="tab-diagnostico">
+        <div class="grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Verificação Automática do Ambiente</h2>
+            </div>
+            <ul class="diag-list" id="diagChecklist"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Firewall do Windows (Porta 3000)</h2>
+            </div>
+            <p class="tv-instructions">
+              Se a Smart TV estiver no mesmo Wi-Fi mas não carregar o IP do PC, execute este comando no
+              <strong>PowerShell como Administrador</strong>:
+            </p>
+            <div class="code-block">
+              <code id="firewallCmd">New-NetFirewallRule -DisplayName "Mirra - Porta 3000 (LAN)" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow -Profile Private,Domain</code>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyFirewall">
+              Copiar Comando PowerShell
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/device-detector.js"></script>
   <script src="/js/sender.js"></script>
 </body>
 </html>

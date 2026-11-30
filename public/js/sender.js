@@ -1,20 +1,60 @@
 (() => {
   const QUALITY_PRESETS = {
-    '720p30': { width: 1280, height: 720, frameRate: 30, maxBitrate: 4_000_000 },
-    '1080p30': { width: 1920, height: 1080, frameRate: 30, maxBitrate: 8_000_000 },
-    '1080p60': { width: 1920, height: 1080, frameRate: 60, maxBitrate: 12_000_000 }
+    '720p30': { label: '720p 30fps', width: 1280, height: 720, frameRate: 30, maxBitrate: 4_000_000 },
+    '1080p30': { label: '1080p 30fps', width: 1920, height: 1080, frameRate: 30, maxBitrate: 8_000_000 },
+    '1080p60': { label: '1080p 60fps', width: 1920, height: 1080, frameRate: 60, maxBitrate: 12_000_000 }
   };
 
-  // Configuração WebRTC 100% LAN (sem servidores STUN/TURN externos)
   const RTC_CONFIG = {
     iceServers: []
   };
 
+  const myDevice = window.MirraDevice ? window.MirraDevice.detect() : {
+    kind: 'pc',
+    deviceName: 'Computador',
+    osName: 'Desktop',
+    browser: 'Navegador Web',
+    label: 'Computador • Navegador Web',
+    resolution: `${window.innerWidth}x${window.innerHeight}`,
+    isLocalhost: location.hostname === 'localhost',
+    isSecureContext: Boolean(window.isSecureContext),
+    isEmbeddedWebview: false,
+    canCaptureScreen: Boolean(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia),
+    canCaptureSystemAudio: true,
+    hasWebRTC: typeof RTCPeerConnection !== 'undefined'
+  };
+
   const socket = io();
 
+  // Elementos do Menu & Abas
+  const menuTabs = document.querySelectorAll('.menu-tab[data-tab]');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+  const menuTvCount = document.getElementById('menuTvCount');
+  const receiverSummaryChip = document.getElementById('receiverSummaryChip');
+
+  // Avisos e Identificação
+  const hostSubtitle = document.getElementById('hostSubtitle');
+  const webviewWarning = document.getElementById('webviewWarning');
+  const webviewName = document.getElementById('webviewName');
+  const btnOpenExternalBrowser = document.getElementById('btnOpenExternalBrowser');
+  const secureContextWarning = document.getElementById('secureContextWarning');
+  const receiverSuggestionBanner = document.getElementById('receiverSuggestionBanner');
+  const suggestedDeviceLabel = document.getElementById('suggestedDeviceLabel');
+  const errorBanner = document.getElementById('errorBanner');
+
+  // Resumo dos Dispositivos
+  const localDeviceTitle = document.getElementById('localDeviceTitle');
+  const localDeviceMeta = document.getElementById('localDeviceMeta');
+  const remoteDeviceTitle = document.getElementById('remoteDeviceTitle');
+  const remoteDeviceMeta = document.getElementById('remoteDeviceMeta');
+  const tvStatusDot = document.getElementById('tvStatusDot');
+
+  // Controles de Transmissão
   const btnStart = document.getElementById('btnStart');
   const btnStop = document.getElementById('btnStop');
   const qualitySelect = document.getElementById('qualitySelect');
+  const codecSelect = document.getElementById('codecSelect');
+  const audioToggleSelect = document.getElementById('audioToggleSelect');
   const previewVideo = document.getElementById('previewVideo');
   const previewPlaceholder = document.getElementById('previewPlaceholder');
   const previewMeta = document.getElementById('previewMeta');
@@ -22,26 +62,143 @@
   const previewAudioStatus = document.getElementById('previewAudioStatus');
   const streamDot = document.getElementById('streamDot');
   const streamStateBadge = document.getElementById('streamStateBadge');
-  const tvStatusDot = document.getElementById('tvStatusDot');
-  const tvStatusText = document.getElementById('tvStatusText');
-  const tvUrlText = document.getElementById('tvUrlText');
-  const btnCopyUrl = document.getElementById('btnCopyUrl');
-  const qrCodeImg = document.getElementById('qrCodeImg');
-  const qrLoading = document.getElementById('qrLoading');
-  const secureContextWarning = document.getElementById('secureContextWarning');
-  const errorBanner = document.getElementById('errorBanner');
 
-  // Garante que o preview local jamais reproduza som no PC
+  // Rede & QR Code
+  const tvUrlText = document.getElementById('tvUrlText');
+  const shortTvUrlText = document.getElementById('shortTvUrlText');
+  const directTvUrlText = document.getElementById('directTvUrlText');
+  const btnCopyUrl = document.getElementById('btnCopyUrl');
+  const btnCopyShortUrl = document.getElementById('btnCopyShortUrl');
+  const btnCopyDirectUrl = document.getElementById('btnCopyDirectUrl');
+  const qrCodeImg = document.getElementById('qrCodeImg');
+  const qrCodeImgLarge = document.getElementById('qrCodeImgLarge');
+  const qrLoading = document.getElementById('qrLoading');
+  const interfaceSelect = document.getElementById('interfaceSelect');
+
+  // Dispositivos & Diagnóstico
+  const senderDetailsBox = document.getElementById('senderDetailsBox');
+  const receiversCountBadge = document.getElementById('receiversCountBadge');
+  const receiversList = document.getElementById('receiversList');
+  const diagChecklist = document.getElementById('diagChecklist');
+  const firewallCmd = document.getElementById('firewallCmd');
+  const btnCopyFirewall = document.getElementById('btnCopyFirewall');
+
   previewVideo.muted = true;
   previewVideo.volume = 0;
 
   let localStream = null;
-  let currentTvUrl = '';
-  const peerConnections = new Map(); // tvId -> RTCPeerConnection
-  const pendingIceCandidates = new Map(); // tvId -> RTCIceCandidateInit[]
+  let hostName = '';
+  let currentNetworkData = null;
+  let connectedReceivers = [];
+  const peerConnections = new Map();
+  const pendingIceCandidates = new Map();
 
-  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    secureContextWarning.classList.remove('hidden');
+  // Navegação por Abas do Menu Unificado
+  function switchTab(tabName) {
+    menuTabs.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    tabPanels.forEach((panel) => {
+      panel.classList.toggle('active', panel.id === `tab-${tabName}`);
+    });
+  }
+
+  menuTabs.forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  receiverSummaryChip.addEventListener('click', () => switchTab('dispositivos'));
+
+  // Exibição inicial da detecção local
+  function renderLocalDeviceIdentity() {
+    localDeviceTitle.textContent = `${myDevice.deviceName} • ${myDevice.browser}`;
+    const hostLabel = hostName ? `Host: ${hostName} • ` : '';
+    localDeviceMeta.textContent = `${hostLabel}Tela ${myDevice.resolution} • ${
+      myDevice.canCaptureScreen ? 'Pronto para transmitir' : 'Captura indisponível neste navegador'
+    }`;
+
+    if (hostName) {
+      hostSubtitle.textContent = `Servidor em ${hostName} • WebRTC Local`;
+    }
+
+    if (myDevice.isEmbeddedWebview) {
+      webviewName.textContent = myDevice.browser;
+      webviewWarning.classList.remove('hidden');
+    } else if (!myDevice.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      secureContextWarning.classList.remove('hidden');
+    }
+
+    if (myDevice.kind !== 'pc') {
+      suggestedDeviceLabel.textContent = myDevice.deviceName;
+      receiverSuggestionBanner.classList.remove('hidden');
+    }
+
+    const rows = [
+      ['Aparelho detectado', myDevice.deviceName],
+      ['Sistema Operacional', myDevice.osName],
+      ['Navegador', myDevice.browser],
+      ['Nome na Rede (Host)', hostName || 'Local'],
+      ['Resolução da Tela', myDevice.resolution],
+      ['Captura de Tela', myDevice.canCaptureScreen ? 'Suportada' : 'Bloqueada neste navegador']
+    ];
+
+    senderDetailsBox.innerHTML = rows
+      .map(
+        ([label, value]) =>
+          `<div class="detail-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
+      )
+      .join('');
+
+    renderDiagnostics();
+  }
+
+  function renderDiagnostics() {
+    const items = [
+      {
+        label: 'Conexão com Servidor Local (Socket.io)',
+        status: socket.connected ? 'Conectado' : 'Reconectando...',
+        level: socket.connected ? 'diag-ok' : 'diag-warn'
+      },
+      {
+        label: 'Contexto Seguro (localhost)',
+        status: myDevice.isSecureContext ? 'Ativo' : 'Use http://localhost:3000',
+        level: myDevice.isSecureContext ? 'diag-ok' : 'diag-fail'
+      },
+      {
+        label: 'Captura de Tela (getDisplayMedia)',
+        status: myDevice.canCaptureScreen
+          ? 'Disponível'
+          : myDevice.isEmbeddedWebview
+          ? 'Indisponível em WebView — abra no Chrome/Edge'
+          : 'Indisponível',
+        level: myDevice.canCaptureScreen ? 'diag-ok' : 'diag-fail'
+      },
+      {
+        label: 'Captura de Áudio do Sistema',
+        status: myDevice.canCaptureSystemAudio ? 'Suportada (Chromium)' : 'Parcial / Somente vídeo',
+        level: myDevice.canCaptureSystemAudio ? 'diag-ok' : 'diag-warn'
+      },
+      {
+        label: 'WebRTC Peer-to-Peer na LAN',
+        status: myDevice.hasWebRTC ? 'Suportado' : 'Indisponível',
+        level: myDevice.hasWebRTC ? 'diag-ok' : 'diag-fail'
+      }
+    ];
+
+    diagChecklist.innerHTML = items
+      .map(
+        (item) =>
+          `<li class="diag-item"><span>${escapeHtml(item.label)}</span><span class="${item.level}">${escapeHtml(item.status)}</span></li>`
+      )
+      .join('');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   function showError(msg) {
@@ -54,19 +211,37 @@
     errorBanner.classList.remove('hidden');
   }
 
-  async function loadNetworkInfo() {
+  async function loadNetworkInfo(selectedIp) {
     try {
-      const response = await fetch('/api/info');
-      if (!response.ok) throw new Error('Erro ao carregar informações da rede');
+      const query = selectedIp ? `?ip=${encodeURIComponent(selectedIp)}` : '';
+      const response = await fetch(`/api/info${query}`);
+      if (!response.ok) throw new Error('Falha ao obter IP');
       const data = await response.json();
 
-      currentTvUrl = data.tvUrl;
-      tvUrlText.textContent = data.tvUrl;
+      currentNetworkData = data;
+      hostName = data.hostName || hostName;
+      renderLocalDeviceIdentity();
+
+      tvUrlText.textContent = data.tvShortUrl || data.tvUrl;
+      shortTvUrlText.textContent = data.tvShortUrl || data.tvUrl;
+      directTvUrlText.textContent = data.tvUrl;
 
       if (data.qrCodeDataUrl) {
         qrCodeImg.src = data.qrCodeDataUrl;
         qrCodeImg.classList.remove('hidden');
+        qrCodeImgLarge.src = data.qrCodeDataUrl;
+        qrCodeImgLarge.classList.remove('hidden');
         qrLoading.classList.add('hidden');
+      }
+
+      if (Array.isArray(data.interfaces)) {
+        interfaceSelect.innerHTML = data.interfaces
+          .map((iface) => {
+            const tag = iface.isVirtual ? ' (Virtual / VPN)' : ' (Rede Local)';
+            const isSelected = iface.ip === data.ip ? 'selected' : '';
+            return `<option value="${escapeHtml(iface.ip)}" ${isSelected}>${escapeHtml(iface.name)} — ${escapeHtml(iface.ip)}${tag}</option>`;
+          })
+          .join('');
       }
     } catch (_err) {
       tvUrlText.textContent = 'Erro ao detectar IP local';
@@ -74,40 +249,100 @@
     }
   }
 
-  function updateTvStatus(count) {
-    if (count > 0) {
-      tvStatusDot.classList.add('connected');
-      tvStatusText.textContent =
-        count === 1 ? '1 Smart TV conectada' : `${count} Smart TVs conectadas`;
-    } else {
+  function renderReceivers(tvs) {
+    connectedReceivers = Array.isArray(tvs) ? tvs : [];
+    const count = connectedReceivers.length;
+
+    menuTvCount.textContent = String(count);
+    menuTvCount.classList.toggle('online', count > 0);
+    receiversCountBadge.textContent = count === 1 ? '1 conectado' : `${count} conectados`;
+
+    if (count === 0) {
       tvStatusDot.classList.remove('connected');
-      tvStatusText.textContent = 'Nenhuma TV conectada';
+      remoteDeviceTitle.textContent = 'Nenhum receptor conectado';
+      remoteDeviceMeta.textContent = 'Abra o endereço ao lado na sua Smart TV';
+      receiversList.innerHTML =
+        '<p class="empty-state">Nenhum receptor conectado no momento. Abra a URL ou escaneie o QR Code na Smart TV.</p>';
+      return;
     }
+
+    tvStatusDot.classList.add('connected');
+    const primary = connectedReceivers[0];
+    const primaryName =
+      primary.device && primary.device.deviceName
+        ? `${primary.device.deviceName} • ${primary.device.browser || primary.device.osName}`
+        : 'Receptor Conectado';
+
+    remoteDeviceTitle.textContent =
+      count === 1 ? primaryName : `${primaryName} (+${count - 1})`;
+    remoteDeviceMeta.textContent = `${primary.ip || 'Rede local'} • ${
+      primary.audioReady ? 'Áudio e tela prontos' : 'Aguardando confirmação na TV'
+    }`;
+
+    receiversList.innerHTML = connectedReceivers
+      .map((tv) => {
+        const dev = tv.device || {};
+        const title = dev.deviceName
+          ? `${dev.deviceName} (${dev.osName || 'TV'})`
+          : 'Dispositivo Receptor';
+        const sub = [
+          dev.browser || 'Navegador',
+          tv.ip || 'LAN',
+          dev.resolution ? `Tela ${dev.resolution}` : null,
+          tv.audioReady ? 'Áudio liberado' : 'Áudio pendente'
+        ]
+          .filter(Boolean)
+          .join(' • ');
+
+        return `
+          <div class="receiver-item">
+            <div class="receiver-info">
+              <strong>${escapeHtml(title)}</strong>
+              <small>${escapeHtml(sub)}</small>
+            </div>
+            <div class="receiver-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="refresh" data-tv-id="${escapeHtml(tv.id)}">
+                Reconectar Vídeo
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="disconnect" data-tv-id="${escapeHtml(tv.id)}">
+                Desconectar
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
   }
 
-  function updateStreamingUi(isStreaming) {
-    if (isStreaming) {
-      btnStart.classList.add('hidden');
-      btnStop.classList.remove('hidden');
-      previewPlaceholder.classList.add('hidden');
-      previewMeta.classList.remove('hidden');
-      streamDot.classList.add('live');
-      streamStateBadge.textContent = 'Transmitindo';
-      streamStateBadge.classList.add('active');
-    } else {
-      btnStart.classList.remove('hidden');
-      btnStop.classList.add('hidden');
-      previewPlaceholder.classList.remove('hidden');
-      previewMeta.classList.add('hidden');
-      streamDot.classList.remove('live');
-      streamStateBadge.textContent = 'Inativo';
-      streamStateBadge.classList.remove('active');
+  receiversList.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-action]');
+    if (!btn) return;
+    const tvId = btn.dataset.tvId;
+    const action = btn.dataset.action;
+
+    if (action === 'disconnect' && tvId) {
+      socket.emit('sender-disconnect-tv', { tvId });
+    } else if (action === 'refresh' && tvId) {
+      if (localStream) {
+        createOfferForTv(tvId);
+      } else {
+        socket.emit('sender-refresh-tv', { tvId });
+      }
     }
+  });
+
+  function updateStreamingUi(isStreaming) {
+    btnStart.classList.toggle('hidden', isStreaming);
+    btnStop.classList.toggle('hidden', !isStreaming);
+    previewPlaceholder.classList.toggle('hidden', isStreaming);
+    previewMeta.classList.toggle('hidden', !isStreaming);
+    streamDot.classList.toggle('live', isStreaming);
+    streamStateBadge.textContent = isStreaming ? 'Transmitindo' : 'Inativo';
+    streamStateBadge.classList.toggle('active', isStreaming);
   }
 
   function updatePreviewMetadata() {
     if (!localStream) return;
-
     const videoTrack = localStream.getVideoTracks()[0];
     const audioTrack = localStream.getAudioTracks()[0];
 
@@ -123,16 +358,17 @@
       previewAudioStatus.textContent = 'Áudio do sistema ativo';
       previewAudioStatus.classList.remove('warn');
     } else {
-      previewAudioStatus.textContent = 'Sem áudio do sistema (não marcado na captura)';
-      previewAudioStatus.classList.add('warn');
+      previewAudioStatus.textContent =
+        audioToggleSelect.value === 'off'
+          ? 'Modo somente vídeo'
+          : 'Sem áudio do sistema (não marcado na captura)';
+      previewAudioStatus.classList.toggle('warn', audioToggleSelect.value !== 'off');
     }
   }
 
-  /**
-   * Prioriza o codec H.264 (especialmente perfis Baseline/Constrained Baseline com packetization-mode=1)
-   * para máxima compatibilidade de decodificação via hardware em navegadores de Smart TVs.
-   */
   function preferH264Codec(pc) {
+    if (codecSelect.value !== 'h264') return true;
+
     try {
       if (typeof RTCRtpSender === 'undefined' || typeof RTCRtpSender.getCapabilities !== 'function') {
         return false;
@@ -162,12 +398,9 @@
         }
       }
 
-      if (h264Primary.length === 0 && h264Other.length === 0) {
-        return false;
-      }
+      if (h264Primary.length === 0 && h264Other.length === 0) return false;
 
       const orderedCodecs = [...h264Primary, ...h264Other, ...otherCodecs];
-
       for (const transceiver of pc.getTransceivers()) {
         const trackKind = transceiver.sender && transceiver.sender.track && transceiver.sender.track.kind;
         if (trackKind === 'video' && typeof transceiver.setCodecPreferences === 'function') {
@@ -176,16 +409,13 @@
         }
       }
     } catch (_err) {
-      // Ignora caso o navegador não suporte setCodecPreferences
+      // Fallback para SDP se necessário
     }
     return false;
   }
 
-  /**
-   * Fallback SDP para priorizar H.264 na linha m=video quando setCodecPreferences não estiver disponível.
-   */
   function preferH264InSdp(sdp) {
-    if (!sdp) return sdp;
+    if (!sdp || codecSelect.value !== 'h264') return sdp;
     const lines = sdp.split('\r\n');
     const mVideoIndex = lines.findIndex((line) => line.startsWith('m=video '));
     if (mVideoIndex === -1) return sdp;
@@ -195,9 +425,7 @@
 
     for (const line of lines) {
       const match = line.match(h264Regex);
-      if (match) {
-        h264Payloads.add(match[1]);
-      }
+      if (match) h264Payloads.add(match[1]);
     }
 
     if (h264Payloads.size === 0) return sdp;
@@ -238,7 +466,7 @@
 
         await sender.setParameters(params);
       } catch (_err) {
-        // Ignora parâmetros opcionais não suportados pelo navegador
+        // Ignora parâmetros opcionais não suportados
       }
     }
   }
@@ -264,16 +492,9 @@
     if (!candidateInit) return;
     try {
       await pc.addIceCandidate(new RTCIceCandidate(candidateInit));
-    } catch (_err) {
-      // Ignora candidatos inválidos ou obsoletos
-    }
+    } catch (_err) {}
 
-    // Fallback para navegadores de Smart TV que usam/não resolvem mDNS (.local) na LAN
-    if (
-      peerIp &&
-      candidateInit.candidate &&
-      /[a-z0-9-]+\.local/i.test(candidateInit.candidate)
-    ) {
+    if (peerIp && candidateInit.candidate && /[a-z0-9-]+\.local/i.test(candidateInit.candidate)) {
       const ipCandidateStr = candidateInit.candidate.replace(/[a-z0-9-]+\.local/gi, peerIp);
       try {
         await pc.addIceCandidate(
@@ -282,9 +503,7 @@
             candidate: ipCandidateStr
           })
         );
-      } catch (_err) {
-        // Candidato suplementar opcional
-      }
+      } catch (_err) {}
     }
   }
 
@@ -324,9 +543,7 @@
     try {
       const offer = await pc.createOffer();
       const sdp = appliedViaCapabilities ? offer.sdp : preferH264InSdp(offer.sdp);
-      const finalOffer = { type: offer.type, sdp };
-
-      await pc.setLocalDescription(finalOffer);
+      await pc.setLocalDescription({ type: offer.type, sdp });
 
       socket.emit('webrtc-offer', {
         targetId: tvId,
@@ -338,33 +555,67 @@
     }
   }
 
+  async function requestDisplayStreamWithFallback(preset, wantAudio) {
+    const primaryConstraints = {
+      video: {
+        width: { ideal: preset.width },
+        height: { ideal: preset.height },
+        frameRate: { ideal: preset.frameRate },
+        displaySurface: 'monitor'
+      },
+      audio: wantAudio
+        ? {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        : false
+    };
+
+    if (wantAudio) {
+      primaryConstraints.systemAudio = 'include';
+    }
+
+    try {
+      return await navigator.mediaDevices.getDisplayMedia(primaryConstraints);
+    } catch (err) {
+      if (err && err.name === 'NotAllowedError') throw err;
+      // Fallback caso o navegador rejeite constraints avançadas ou áudio de sistema
+      try {
+        return await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: wantAudio
+        });
+      } catch (err2) {
+        if (err2 && err2.name === 'NotAllowedError') throw err2;
+        if (wantAudio) {
+          return await navigator.mediaDevices.getDisplayMedia({ video: true });
+        }
+        throw err2;
+      }
+    }
+  }
+
   async function startStreaming() {
     showError('');
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    if (myDevice.isEmbeddedWebview) {
       showError(
-        'API getDisplayMedia indisponível. Abra http://localhost:3000 diretamente no navegador do PC.'
+        'Você está em um navegador interno (IDE/WebView) que não suporta captura de tela. Clique em "Abrir no Navegador do PC" no topo da página.'
       );
       return;
     }
 
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      showError('API de captura indisponível. Acesse via http://localhost:3000 no Chrome ou Edge.');
+      return;
+    }
+
     const preset = QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS['1080p30'];
+    const wantAudio = audioToggleSelect.value !== 'off';
 
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          width: { ideal: preset.width, max: preset.width },
-          height: { ideal: preset.height, max: preset.height },
-          frameRate: { ideal: preset.frameRate, max: preset.frameRate },
-          displaySurface: 'monitor'
-        },
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        },
-        systemAudio: 'include'
-      });
+      const stream = await requestDisplayStreamWithFallback(preset, wantAudio);
 
       stopStreaming(false);
       localStream = stream;
@@ -373,6 +624,15 @@
       if (videoTrack) {
         if ('contentHint' in videoTrack) {
           videoTrack.contentHint = 'motion';
+        }
+        if (typeof videoTrack.applyConstraints === 'function') {
+          await videoTrack
+            .applyConstraints({
+              width: { ideal: preset.width, max: preset.width },
+              height: { ideal: preset.height, max: preset.height },
+              frameRate: { ideal: preset.frameRate, max: preset.frameRate }
+            })
+            .catch(() => {});
         }
         videoTrack.addEventListener('ended', () => {
           stopStreaming(true);
@@ -386,10 +646,22 @@
       updatePreviewMetadata();
       updateStreamingUi(true);
 
-      socket.emit('sender-start-stream');
+      socket.emit('sender-start-stream', {
+        qualityLabel: preset.label,
+        hasAudio: localStream.getAudioTracks().length > 0
+      });
     } catch (err) {
       if (err && err.name === 'NotAllowedError') {
-        showError('Captura cancelada ou permissão negada pelo navegador.');
+        showError('Captura cancelada na janela do navegador.');
+      } else if (err && err.name === 'NotSupportedError') {
+        myDevice.isEmbeddedWebview = true;
+        myDevice.canCaptureScreen = false;
+        myDevice.browser = 'Navegador Interno / WebView';
+        renderLocalDeviceIdentity();
+        socket.emit('register-sender', { device: myDevice });
+        showError(
+          'Este painel está aberto em um navegador embutido que não possui janela de captura de tela. Clique em "Abrir no Navegador do PC" acima para abrir no seu Chrome/Edge.'
+        );
       } else {
         showError(`Não foi possível iniciar a captura de tela: ${err.message || err}`);
       }
@@ -427,44 +699,102 @@
           frameRate: { ideal: preset.frameRate, max: preset.frameRate }
         });
         updatePreviewMetadata();
-      } catch (_err) {
-        // Mantém configuração atual se o SO não aceitar redimensionamento dinâmico
-      }
+      } catch (_err) {}
     }
 
     for (const pc of peerConnections.values()) {
       await tuneSenderBitrate(pc);
     }
+
+    socket.emit('sender-update-stream-meta', {
+      qualityLabel: preset.label,
+      hasAudio: localStream.getAudioTracks().length > 0
+    });
+  }
+
+  async function copyWithFeedback(buttonEl, textToCopy) {
+    if (!textToCopy) return;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      const original = buttonEl.textContent;
+      buttonEl.textContent = 'Copiado!';
+      setTimeout(() => {
+        buttonEl.textContent = original;
+      }, 1400);
+    } catch (_err) {}
   }
 
   btnStart.addEventListener('click', startStreaming);
   btnStop.addEventListener('click', () => stopStreaming(true));
   qualitySelect.addEventListener('change', applySelectedQualityLive);
+  codecSelect.addEventListener('change', () => {
+    if (!localStream) return;
+    for (const tvId of peerConnections.keys()) {
+      createOfferForTv(tvId);
+    }
+  });
 
-  btnCopyUrl.addEventListener('click', async () => {
-    if (!currentTvUrl) return;
+  interfaceSelect.addEventListener('change', () => {
+    loadNetworkInfo(interfaceSelect.value);
+  });
+
+  btnOpenExternalBrowser.addEventListener('click', async () => {
+    btnOpenExternalBrowser.disabled = true;
+    const prev = btnOpenExternalBrowser.textContent;
+    btnOpenExternalBrowser.textContent = 'Abrindo navegador...';
     try {
-      await navigator.clipboard.writeText(currentTvUrl);
-      const original = btnCopyUrl.textContent;
-      btnCopyUrl.textContent = 'Copiado!';
-      setTimeout(() => {
-        btnCopyUrl.textContent = original;
-      }, 1500);
+      await fetch('/api/open-external-browser', { method: 'POST' });
+      btnOpenExternalBrowser.textContent = 'Aberto no navegador!';
     } catch (_err) {
-      // Sem permissão de área de transferência
+      btnOpenExternalBrowser.textContent = prev;
+    } finally {
+      setTimeout(() => {
+        btnOpenExternalBrowser.disabled = false;
+        btnOpenExternalBrowser.textContent = prev;
+      }, 2200);
     }
   });
 
-  // Eventos Socket.io
+  btnCopyUrl.addEventListener('click', () =>
+    copyWithFeedback(btnCopyUrl, currentNetworkData && (currentNetworkData.tvShortUrl || currentNetworkData.tvUrl))
+  );
+  btnCopyShortUrl.addEventListener('click', () =>
+    copyWithFeedback(btnCopyShortUrl, currentNetworkData && currentNetworkData.tvShortUrl)
+  );
+  btnCopyDirectUrl.addEventListener('click', () =>
+    copyWithFeedback(btnCopyDirectUrl, currentNetworkData && currentNetworkData.tvUrl)
+  );
+  btnCopyFirewall.addEventListener('click', () =>
+    copyWithFeedback(btnCopyFirewall, firewallCmd.textContent)
+  );
+
+  // Socket.io
   socket.on('connect', () => {
-    socket.emit('register-sender');
+    socket.emit('register-sender', { device: myDevice });
+    renderDiagnostics();
+
     if (localStream) {
-      socket.emit('sender-start-stream');
+      const preset = QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS['1080p30'];
+      socket.emit('sender-start-stream', {
+        qualityLabel: preset.label,
+        hasAudio: localStream.getAudioTracks().length > 0
+      });
     }
   });
 
-  socket.on('tv-status', ({ count }) => {
-    updateTvStatus(count || 0);
+  socket.on('disconnect', () => {
+    renderDiagnostics();
+  });
+
+  socket.on('sender-registered', ({ hostName: serverHost }) => {
+    if (serverHost) {
+      hostName = serverHost;
+      renderLocalDeviceIdentity();
+    }
+  });
+
+  socket.on('tv-status', ({ tvs }) => {
+    renderReceivers(tvs || []);
   });
 
   socket.on('tv-list', ({ tvs }) => {
@@ -522,5 +852,6 @@
     }
   });
 
+  renderLocalDeviceIdentity();
   loadNetworkInfo();
 })();

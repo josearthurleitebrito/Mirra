@@ -22,11 +22,13 @@ Ao iniciar, o terminal exibirá automaticamente os dois endereços:
 
 ## Passo a Passo de Uso
 
-1. **No PC**, abra `http://localhost:3000` *(importante usar `localhost` para o navegador permitir `getDisplayMedia` sem exigir HTTPS)*.
-2. **Na Smart TV**, abra o navegador e digite o endereço `http://<IP_LOCAL>:3000/tv` mostrado na tela do PC (ou escaneie o QR Code).
-3. **No PC**, selecione a qualidade desejada (`720p 30fps`, `1080p 30fps` ou `1080p 60fps`) e clique em **Iniciar Espelhamento**.
-4. Na janela do navegador, escolha **Tela Cheia → Monitor 1** e marque **Compartilhar áudio do sistema**.
-5. **Na Smart TV**, clique com o controle remoto no botão central **Conectar e Ativar Áudio / Tela Cheia**.
+1. **No PC**, abra `http://localhost:3000` *(importante usar o navegador do sistema como Chrome/Edge/Brave em `localhost` para liberar `getDisplayMedia` sem HTTPS)*.
+2. **Na Smart TV**, abra o navegador e digite apenas `http://<IP_LOCAL>:3000` (o sistema detecta automaticamente que é uma TV/receptor e abre o modo tela cheia; você também pode escanear o QR Code ou acessar `/tv`).
+3. Ambos os aparelhos exibem automaticamente **qual dispositivo está conectado na outra ponta** (modelo/SO da Smart TV, celular ou PC + Hostname) e contam com um **Menu Unificado** completo:
+   - **No PC (`/sender`):** abas *Transmitir*, *Dispositivos* (reconectar/desconectar receptores), *QR & Rede* (seleção de placa de rede IPv4), *Diagnóstico* e troca rápida para *Modo Receptor*.
+   - **Na Smart TV (`/tv`):** botão *☰ Menu* retrátil com controle de som, volume, tela cheia, ajuste de proporção (*Conter*, *Preencher*, *Esticar*), reconexão rápida e alternância de modo.
+4. **No PC**, clique em **Iniciar Espelhamento**, selecione **Tela Cheia → Monitor 1** e marque **Compartilhar áudio do sistema**.
+5. **Na Smart TV**, pressione **OK** no botão central **Conectar e Ativar Áudio / Tela Cheia**.
 
 ## Liberando a Porta 3000 no Firewall do Windows
 
