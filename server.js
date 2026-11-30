@@ -356,6 +356,18 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('sender-toggle-tv-mute', (payload = {}) => {
+    if (socket.id !== senderSocketId) return;
+    for (const [tvId, info] of tvClients.entries()) {
+      const nextMuted =
+        typeof payload.muted === 'boolean' ? payload.muted : !Boolean(info.tvMuted);
+      info.tvMuted = nextMuted;
+      tvClients.set(tvId, info);
+      io.to(tvId).emit('remote-set-mute', { muted: nextMuted });
+    }
+    broadcastDevicesState();
+  });
+
   socket.on('register-tv', (payload = {}) => {
     const tvInfo = {
       id: socket.id,
@@ -364,6 +376,7 @@ io.on('connection', (socket) => {
       isLocal: isLocalClient,
       device: payload.device || null,
       audioReady: Boolean(payload.audioReady),
+      tvMuted: typeof payload.tvMuted === 'boolean' ? payload.tvMuted : !Boolean(payload.audioReady),
       connectedAt: Date.now()
     };
     tvClients.set(socket.id, tvInfo);
@@ -389,6 +402,9 @@ io.on('connection', (socket) => {
     if (!existing) return;
     if (typeof payload.audioReady === 'boolean') {
       existing.audioReady = payload.audioReady;
+    }
+    if (typeof payload.tvMuted === 'boolean') {
+      existing.tvMuted = payload.tvMuted;
     }
     if (payload.device) {
       existing.device = payload.device;

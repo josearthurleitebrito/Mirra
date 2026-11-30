@@ -135,10 +135,10 @@
 
             <!-- Seletor Clean de Perfis (Zero emojis, ícones vetoriais precisos) -->
             <div class="preset-grid" role="radiogroup" aria-label="Perfil de transmissão">
-              <button type="button" class="preset-card active" data-preset="1080p60_cinema" role="radio" aria-checked="true">
+              <button type="button" class="preset-card active" data-preset="1080p30_cinema" role="radio" aria-checked="true">
                 <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
                 <div class="preset-copy">
-                  <strong>1080p · 60 Hz</strong>
+                  <strong>1080p · 30 Hz</strong>
                   <span>Filmes e uso geral</span>
                 </div>
               </button>
@@ -180,9 +180,19 @@
               </div>
               <div class="preview-meta hidden" id="previewMeta">
                 <span id="previewResolution">--</span>
-                <span id="previewLiveBitrate">Conectando...</span>
                 <span id="previewAudioStatus">--</span>
               </div>
+            </div>
+
+            <!-- Linha Discreta de Telemetria ao Vivo (1s) -->
+            <div class="telemetry-bar hidden" id="liveTelemetryBar" aria-live="polite">
+              <span class="telemetry-metric"><span>FPS</span><strong id="telFps">--</strong></span>
+              <span class="telemetry-dot" aria-hidden="true">&middot;</span>
+              <span class="telemetry-metric"><span>Bitrate</span><strong id="telBitrate">-- Mbps</strong></span>
+              <span class="telemetry-dot" aria-hidden="true">&middot;</span>
+              <span class="telemetry-metric"><span>RTT</span><strong id="telRtt">-- ms</strong></span>
+              <span class="telemetry-dot" aria-hidden="true">&middot;</span>
+              <span class="telemetry-metric"><span>Codec</span><strong id="telCodec">--</strong></span>
             </div>
 
             <!-- Barra de Ação Principal -->
@@ -190,6 +200,13 @@
               <button type="button" class="m-btn m-btn-primary m-btn-lg" id="btnStart">
                 <svg class="m-icon m-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16.1A5 5 0 0 1 5.9 20"/><path d="M2 12.05A9 9 0 0 1 9.95 20"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
                 Iniciar Espelhamento
+              </button>
+
+              <button type="button" class="m-btn m-btn-secondary hidden" id="btnRemoteMuteTv" title="Alternar áudio diretamente na Smart TV">
+                <span class="btn-inline-icon" id="remoteMuteIcon" aria-hidden="true">
+                  <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                </span>
+                <span id="remoteMuteLabel">Mutar na TV</span>
               </button>
 
               <button type="button" class="m-btn m-btn-danger m-btn-lg hidden" id="btnStop">
@@ -208,10 +225,10 @@
                 <div class="field">
                   <label for="qualitySelect">Taxa de bits</label>
                   <select id="qualitySelect" class="m-select">
-                    <option value="1080p60_cinema" selected>1080p 60Hz · 10 Mbps</option>
-                    <option value="1080p60_game">1080p 60Hz · 14 Mbps</option>
-                    <option value="1080p30_sharp">1080p 30Hz · 8 Mbps</option>
-                    <option value="720p60_light">720p 60Hz · 6 Mbps</option>
+                    <option value="1080p30_cinema" selected>1080p 30Hz · 10 Mbps (Filmes)</option>
+                    <option value="1080p60_game">1080p 60Hz · 14 Mbps (Baixa Latência)</option>
+                    <option value="1080p30_sharp">1080p 30Hz · 8 Mbps (Texto)</option>
+                    <option value="720p60_light">720p 60Hz · 6 Mbps (Alcance)</option>
                   </select>
                 </div>
 

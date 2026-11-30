@@ -6,27 +6,27 @@
    * - Sem x-google-min-bitrate alto (que gerava rajadas de pacotes/artefatos na imagem).
    */
   const QUALITY_PRESETS = {
-    '1080p60_cinema': {
-      label: '1080p 60fps',
+    '1080p30_cinema': {
+      label: '1080p 30fps Filmes',
       width: 1920,
       height: 1080,
-      frameRate: 60,
-      minKbps: 2_000,
+      frameRate: 30,
+      minKbps: 2_500,
       startKbps: 6_000,
-      maxKbps: 12_000,
-      maxBitrate: 12_000_000,
+      maxKbps: 10_000,
+      maxBitrate: 10_000_000,
       degradation: 'maintain-resolution',
       contentHint: ''
     },
     '1080p60_game': {
-      label: '1080p 60fps Ultra',
+      label: '1080p 60fps Baixa Latência',
       width: 1920,
       height: 1080,
       frameRate: 60,
       minKbps: 3_000,
       startKbps: 8_000,
-      maxKbps: 15_000,
-      maxBitrate: 15_000_000,
+      maxKbps: 14_000,
+      maxBitrate: 14_000_000,
       degradation: 'maintain-resolution',
       contentHint: ''
     },
@@ -37,8 +37,8 @@
       frameRate: 30,
       minKbps: 2_000,
       startKbps: 5_000,
-      maxKbps: 10_000,
-      maxBitrate: 10_000_000,
+      maxKbps: 8_500,
+      maxBitrate: 8_500_000,
       degradation: 'maintain-resolution',
       contentHint: 'detail'
     },
@@ -49,8 +49,8 @@
       frameRate: 60,
       minKbps: 1_200,
       startKbps: 3_500,
-      maxKbps: 6_500,
-      maxBitrate: 6_500_000,
+      maxKbps: 6_000,
+      maxBitrate: 6_000_000,
       degradation: 'maintain-resolution',
       contentHint: ''
     }
@@ -109,6 +109,9 @@
   // Controles de Transmissão
   const btnStart = document.getElementById('btnStart');
   const btnStop = document.getElementById('btnStop');
+  const btnRemoteMuteTv = document.getElementById('btnRemoteMuteTv');
+  const remoteMuteIcon = document.getElementById('remoteMuteIcon');
+  const remoteMuteLabel = document.getElementById('remoteMuteLabel');
   const qualitySelect = document.getElementById('qualitySelect');
   const codecSelect = document.getElementById('codecSelect');
   const audioToggleSelect = document.getElementById('audioToggleSelect');
@@ -118,8 +121,12 @@
   const previewPlaceholder = document.getElementById('previewPlaceholder');
   const previewMeta = document.getElementById('previewMeta');
   const previewResolution = document.getElementById('previewResolution');
-  const previewLiveBitrate = document.getElementById('previewLiveBitrate');
   const previewAudioStatus = document.getElementById('previewAudioStatus');
+  const liveTelemetryBar = document.getElementById('liveTelemetryBar');
+  const telFps = document.getElementById('telFps');
+  const telBitrate = document.getElementById('telBitrate');
+  const telRtt = document.getElementById('telRtt');
+  const telCodec = document.getElementById('telCodec');
   const streamDot = document.getElementById('streamDot');
   const streamStateBadge = document.getElementById('streamStateBadge');
 
@@ -149,13 +156,26 @@
   let currentNetworkData = null;
   let connectedReceivers = [];
   let sameMachineWarningDismissed = false;
+  let isRemoteTvMuted = false;
   let statsInterval = null;
   const lastBytesByTv = new Map();
   const peerConnections = new Map();
   const pendingIceCandidates = new Map();
 
+  const SVG_MUTE_TV =
+    '<svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  const SVG_UNMUTE_TV =
+    '<svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+
   function getActivePreset() {
-    return QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS['1080p60_cinema'];
+    return QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS['1080p30_cinema'];
+  }
+
+  function updateRemoteMuteButtonUi() {
+    if (!btnRemoteMuteTv) return;
+    btnRemoteMuteTv.classList.toggle('tv-is-muted', isRemoteTvMuted);
+    remoteMuteIcon.innerHTML = isRemoteTvMuted ? SVG_UNMUTE_TV : SVG_MUTE_TV;
+    remoteMuteLabel.textContent = isRemoteTvMuted ? 'Ativar Som na TV' : 'Mutar na TV';
   }
 
   function syncPresetCardsUi(selectedKey) {
@@ -366,6 +386,10 @@
     tvStatusDot.classList.add('connected');
     tvBridgeIcon.classList.add('connected');
     const primary = connectedReceivers[0];
+    if (typeof primary.tvMuted === 'boolean') {
+      isRemoteTvMuted = primary.tvMuted;
+      updateRemoteMuteButtonUi();
+    }
     const primaryName =
       primary.device && primary.device.deviceName
         ? `${primary.device.deviceName} • ${primary.device.browser || primary.device.osName}`
@@ -469,17 +493,28 @@
   function updateStreamingUi(isStreaming) {
     btnStart.classList.toggle('hidden', isStreaming);
     btnStop.classList.toggle('hidden', !isStreaming);
+    if (btnRemoteMuteTv) {
+      btnRemoteMuteTv.classList.toggle('hidden', !isStreaming);
+    }
     previewMeta.classList.toggle('hidden', !isStreaming);
+    if (liveTelemetryBar) {
+      liveTelemetryBar.classList.toggle('hidden', !isStreaming);
+    }
     streamDot.classList.toggle('live', isStreaming);
-    streamStateBadge.textContent = isStreaming ? 'Transmitindo ao vivo' : 'Pronto';
+    streamStateBadge.textContent = isStreaming ? 'Transmitindo ao vivo' : 'Standby';
     streamStateBadge.classList.toggle('active', isStreaming);
 
     if (!isStreaming) {
+      if (telFps) telFps.textContent = '--';
+      if (telBitrate) telBitrate.textContent = '-- Mbps';
+      if (telRtt) telRtt.textContent = '-- ms';
+      if (telCodec) telCodec.textContent = '--';
       previewPlaceholder.classList.remove('hidden');
-      previewPlaceholder.querySelector('span').textContent = 'Sua tela aparecerá aqui ao iniciar';
+      previewPlaceholder.querySelector('span').textContent = 'Monitor pronto para espelhamento';
       previewPlaceholder.querySelector('small').textContent =
-        'O áudio fica mudo neste preview para nunca dar eco no PC';
+        'Selecione Tela Cheia → Monitor 1 e marque Compartilhar áudio do sistema';
     } else {
+      updateRemoteMuteButtonUi();
       updatePreviewVisibility();
     }
 
@@ -743,12 +778,20 @@
     }
   }
 
+  function formatCodecLabel(rawMime) {
+    const clean = String(rawMime || '').replace(/^video\//i, '').toUpperCase();
+    if (clean === 'H264') return 'H.264';
+    return clean || '--';
+  }
+
   function startTelemetryLoop() {
     stopTelemetryLoop();
     statsInterval = setInterval(async () => {
       if (!localStream || peerConnections.size === 0) {
-        previewLiveBitrate.textContent = 'Aguardando TV conectar...';
-        previewLiveBitrate.classList.remove('good');
+        if (telFps) telFps.textContent = '--';
+        if (telBitrate) telBitrate.textContent = '0.0 Mbps';
+        if (telRtt) telRtt.textContent = '--';
+        if (telCodec) telCodec.textContent = 'Aguardando TV';
         return;
       }
 
@@ -758,56 +801,95 @@
       try {
         const stats = await firstPc.getStats();
         let videoReport = null;
-        let codecMime = '';
+        let codecLabel = '--';
+        let rttSeconds = null;
+        let selectedPairId = null;
 
         stats.forEach((report) => {
           if (report.type === 'outbound-rtp' && report.kind === 'video') {
             videoReport = report;
+          } else if (report.type === 'transport' && report.selectedCandidatePairId) {
+            selectedPairId = report.selectedCandidatePairId;
+          } else if (
+            rttSeconds === null &&
+            report.type === 'remote-inbound-rtp' &&
+            report.kind === 'video' &&
+            typeof report.roundTripTime === 'number'
+          ) {
+            rttSeconds = report.roundTripTime;
           }
         });
+
+        if (selectedPairId && stats.get(selectedPairId)) {
+          const pair = stats.get(selectedPairId);
+          if (typeof pair.currentRoundTripTime === 'number') {
+            rttSeconds = pair.currentRoundTripTime;
+          }
+        }
+
+        if (rttSeconds === null) {
+          stats.forEach((report) => {
+            if (
+              report.type === 'candidate-pair' &&
+              report.state === 'succeeded' &&
+              (report.nominated || report.selected) &&
+              typeof report.currentRoundTripTime === 'number'
+            ) {
+              rttSeconds = report.currentRoundTripTime;
+            }
+          });
+        }
 
         if (!videoReport) return;
 
         if (videoReport.codecId && stats.get(videoReport.codecId)) {
-          const rawMime = stats.get(videoReport.codecId).mimeType || '';
-          codecMime = rawMime.replace(/^video\//i, '').toUpperCase();
+          codecLabel = formatCodecLabel(stats.get(videoReport.codecId).mimeType);
         }
 
         const now = videoReport.timestamp || performance.now();
         const bytes = videoReport.bytesSent || 0;
+        const framesSent = videoReport.framesSent || 0;
         const prev = lastBytesByTv.get(firstTvId);
-        lastBytesByTv.set(firstTvId, { bytes, timestamp: now });
+        lastBytesByTv.set(firstTvId, { bytes, framesSent, timestamp: now });
 
-        let mbpsText = '';
-        if (prev && now > prev.timestamp && bytes >= prev.bytes) {
-          const mbps = ((bytes - prev.bytes) * 8) / ((now - prev.timestamp) * 1000);
-          mbpsText = `${mbps.toFixed(1)} Mbps`;
+        let mbpsValue = '0.0 Mbps';
+        let computedFps = videoReport.framesPerSecond ? Math.round(videoReport.framesPerSecond) : null;
+
+        if (prev && now > prev.timestamp) {
+          const dtSec = (now - prev.timestamp) / 1000;
+          if (bytes >= prev.bytes) {
+            const mbps = ((bytes - prev.bytes) * 8) / (dtSec * 1_000_000);
+            mbpsValue = `${mbps.toFixed(1)} Mbps`;
+          }
+          if (!computedFps && framesSent >= prev.framesSent) {
+            computedFps = Math.round((framesSent - prev.framesSent) / dtSec);
+          }
         }
+
+        const fpsText = computedFps !== null ? `${computedFps}` : '--';
+        let rttText = '-- ms';
+        if (typeof rttSeconds === 'number') {
+          const ms = Math.round(rttSeconds * 1000);
+          rttText = ms < 1 ? '<1 ms' : `${ms} ms`;
+        }
+
+        if (telFps) telFps.textContent = fpsText;
+        if (telBitrate) telBitrate.textContent = mbpsValue;
+        if (telRtt) telRtt.textContent = rttText;
+        if (telCodec) telCodec.textContent = codecLabel;
 
         const sentW = videoReport.frameWidth || '';
         const sentH = videoReport.frameHeight || '';
-        const sentFps = videoReport.framesPerSecond ? Math.round(videoReport.framesPerSecond) : '';
         const resPart = sentW && sentH ? `${sentW}x${sentH}` : '';
-        const fpsPart = sentFps ? `${sentFps}fps` : '';
 
-        const summary = [
-          resPart && fpsPart ? `Envio: ${resPart} @ ${fpsPart}` : resPart,
-          codecMime,
-          mbpsText
-        ]
-          .filter(Boolean)
-          .join(' • ');
-
-        if (summary) {
-          previewLiveBitrate.textContent = summary;
-          previewLiveBitrate.classList.add('good');
-          socket.emit('sender-update-stream-meta', {
-            qualityLabel: [resPart, fpsPart, codecMime, mbpsText].filter(Boolean).join(' • '),
-            hasAudio: localStream.getAudioTracks().length > 0
-          });
-        }
+        socket.emit('sender-update-stream-meta', {
+          qualityLabel: [resPart, computedFps ? `${computedFps}fps` : '', codecLabel, mbpsValue]
+            .filter(Boolean)
+            .join(' · '),
+          hasAudio: localStream.getAudioTracks().length > 0
+        });
       } catch (_err) {}
-    }, 1800);
+    }, 1000);
   }
 
   function stopTelemetryLoop() {
@@ -1086,6 +1168,13 @@
 
   btnStart.addEventListener('click', startStreaming);
   btnStop.addEventListener('click', () => stopStreaming(true));
+  if (btnRemoteMuteTv) {
+    btnRemoteMuteTv.addEventListener('click', () => {
+      isRemoteTvMuted = !isRemoteTvMuted;
+      updateRemoteMuteButtonUi();
+      socket.emit('sender-toggle-tv-mute', { muted: isRemoteTvMuted });
+    });
+  }
   qualitySelect.addEventListener('change', applySelectedQualityLive);
   previewToggleSelect.addEventListener('change', updatePreviewVisibility);
   codecSelect.addEventListener('change', () => {
@@ -1163,7 +1252,7 @@
       };
 
       try {
-        const preset = QUALITY_PRESETS['1080p60_cinema'];
+        const preset = QUALITY_PRESETS['1080p60_game'];
         for (const t of synthStream.getTracks()) pcSender.addTrack(t, synthStream);
         preferSelectedCodec(pcSender);
         await tuneSenderBitrate(pcSender);

@@ -42,6 +42,14 @@
   const tvSenderBadge = document.getElementById('tvSenderBadge');
   const localMirrorToast = document.getElementById('localMirrorToast');
   const btnDismissMirrorToast = document.getElementById('btnDismissMirrorToast');
+  const tvMuteFeedback = document.getElementById('tvMuteFeedback');
+  const tvMuteFeedbackIcon = document.getElementById('tvMuteFeedbackIcon');
+  const tvMuteFeedbackText = document.getElementById('tvMuteFeedbackText');
+
+  const ICON_SPEAKER_MUTED =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  const ICON_SPEAKER_ACTIVE =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 
   // Menu da TV
   const btnToggleMenu = document.getElementById('btnToggleMenu');
@@ -66,8 +74,34 @@
   let mirrorToastDismissed = false;
   let reconnectTimer = null;
   let idleTimer = null;
+  let muteToastTimer = null;
   let fitIndex = 0;
   let volumeIndex = 0;
+
+  function showTemporaryMuteFeedback(isMuted) {
+    if (!tvMuteFeedback) return;
+    if (muteToastTimer) {
+      clearTimeout(muteToastTimer);
+      muteToastTimer = null;
+    }
+
+    tvMuteFeedback.classList.remove('hidden', 'muted-state', 'unmuted-state');
+    tvMuteFeedback.classList.add(isMuted ? 'muted-state' : 'unmuted-state');
+    tvMuteFeedbackIcon.innerHTML = isMuted ? ICON_SPEAKER_MUTED : ICON_SPEAKER_ACTIVE;
+    tvMuteFeedbackText.textContent = isMuted ? 'Áudio silenciado' : 'Áudio ativado';
+
+    muteToastTimer = setTimeout(() => {
+      tvMuteFeedback.classList.add('hidden');
+    }, 2000);
+  }
+
+  function emitTvState() {
+    socket.emit('tv-update-state', {
+      audioReady: audioUnlockedByUser,
+      tvMuted: Boolean(tvVideo.muted),
+      device: myDevice
+    });
+  }
 
   /**
    * Configura teto limpo de banda (b=AS:16000) sem x-google-min-bitrate (que gerava rajadas UDP e artefatos)
@@ -331,10 +365,7 @@
       socket.emit('tv-request-stream');
     }
 
-    socket.emit('tv-update-state', {
-      audioReady: true,
-      device: myDevice
-    });
+    emitTvState();
 
     updateOverlayUi();
   }
@@ -416,9 +447,36 @@
   socket.on('connect', () => {
     socket.emit('register-tv', {
       device: myDevice,
-      audioReady: audioUnlockedByUser
+      audioReady: audioUnlockedByUser,
+      tvMuted: Boolean(tvVideo.muted)
     });
     updateOverlayUi();
+  });
+
+  socket.on('remote-set-mute', async ({ muted }) => {
+    const targetMuted = Boolean(muted);
+    if (targetMuted) {
+      tvVideo.muted = true;
+      showTemporaryMuteFeedback(true);
+    } else {
+      tvVideo.muted = false;
+      tvVideo.volume = VOLUME_STEPS[volumeIndex];
+      if (tvVideo.srcObject) {
+        try {
+          await tvVideo.play();
+          audioUnlockedByUser = true;
+          showTemporaryMuteFeedback(false);
+        } catch (_err) {
+          // Caso o navegador da TV ainda exija clique inicial no controle remoto
+          tvVideo.muted = true;
+          audioUnlockedByUser = false;
+        }
+      } else {
+        showTemporaryMuteFeedback(false);
+      }
+    }
+    updateOverlayUi();
+    emitTvState();
   });
 
   socket.on('disconnect', () => {
@@ -562,9 +620,12 @@
   btnMenuMute.addEventListener('click', async () => {
     if (tvVideo.muted) {
       await unlockAudioAndFullscreen();
+      showTemporaryMuteFeedback(false);
     } else {
       tvVideo.muted = true;
       renderDeviceIdentities();
+      emitTvState();
+      showTemporaryMuteFeedback(true);
     }
   });
 
