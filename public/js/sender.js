@@ -164,6 +164,7 @@
   const loopbackTestValue = document.getElementById('loopbackTestValue');
   const firewallCmd = document.getElementById('firewallCmd');
   const btnCopyFirewall = document.getElementById('btnCopyFirewall');
+  const btnShutdownServer = document.getElementById('btnShutdownServer');
 
   previewVideo.muted = true;
   previewVideo.volume = 0;
@@ -1488,6 +1489,38 @@
   btnCopyFirewall.addEventListener('click', () =>
     copyWithFeedback(btnCopyFirewall, firewallCmd.textContent)
   );
+
+  let shutdownConfirmPending = false;
+  let shutdownConfirmTimer = null;
+
+  if (btnShutdownServer) {
+    btnShutdownServer.addEventListener('click', async () => {
+      if (!shutdownConfirmPending) {
+        shutdownConfirmPending = true;
+        btnShutdownServer.textContent = 'Confirmar desligamento';
+        if (shutdownConfirmTimer) clearTimeout(shutdownConfirmTimer);
+        shutdownConfirmTimer = setTimeout(() => {
+          shutdownConfirmPending = false;
+          btnShutdownServer.textContent = 'Desligar Servidor';
+        }, 3000);
+        return;
+      }
+
+      shutdownConfirmPending = false;
+      btnShutdownServer.disabled = true;
+      btnShutdownServer.textContent = 'Encerrando...';
+      stopStreaming(true);
+
+      try {
+        await fetch('/api/shutdown', { method: 'POST' });
+        btnShutdownServer.textContent = 'Servidor desligado';
+        showError('O servidor local do Mirra foi encerrado com segurança. Para usar novamente, abra Iniciar-Mirra.bat.');
+      } catch (_err) {
+        btnShutdownServer.disabled = false;
+        btnShutdownServer.textContent = 'Desligar Servidor';
+      }
+    });
+  }
 
   if (btnRunLoopbackTest) {
     btnRunLoopbackTest.addEventListener('click', async () => {

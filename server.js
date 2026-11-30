@@ -262,6 +262,34 @@ app.post('/api/open-external-browser', (req, res) => {
   }
 });
 
+/**
+ * Encerra o servidor local de forma limpa (permitido exclusivamente a partir do próprio PC Host),
+ * útil quando iniciado em segundo plano via Iniciar-Mirra-Silencioso.vbs.
+ */
+app.post('/api/shutdown', (req, res) => {
+  if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'Permitido apenas no próprio PC local.' });
+  }
+
+  for (const tvId of tvClients.keys()) {
+    io.to(tvId).emit('stream-stopped');
+  }
+
+  if (winKeyWorker && !winKeyWorker.killed) {
+    try {
+      winKeyWorker.kill();
+    } catch (_err) {}
+  }
+
+  res.json({ ok: true });
+
+  setTimeout(() => {
+    io.close();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 400);
+  }, 150);
+});
+
 function sendPageOrFallback(res, filename, title) {
   const filePath = path.join(PUBLIC_DIR, filename);
   if (fs.existsSync(filePath)) {
