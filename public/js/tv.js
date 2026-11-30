@@ -22,6 +22,7 @@
         osName: 'TV',
         browser: 'Navegador',
         label: 'Receptor Web',
+        isLocalhost: location.hostname === 'localhost' || location.hostname === '127.0.0.1',
         resolution: `${window.innerWidth}x${window.innerHeight}`
       };
 
@@ -39,6 +40,8 @@
   const subStatus = document.getElementById('subStatus');
   const tvSelfBadge = document.getElementById('tvSelfBadge');
   const tvSenderBadge = document.getElementById('tvSenderBadge');
+  const localMirrorToast = document.getElementById('localMirrorToast');
+  const btnDismissMirrorToast = document.getElementById('btnDismissMirrorToast');
 
   // Menu da TV
   const btnToggleMenu = document.getElementById('btnToggleMenu');
@@ -60,14 +63,100 @@
   let senderSummary = null;
   let isStreamActive = false;
   let audioUnlockedByUser = false;
+  let mirrorToastDismissed = false;
   let reconnectTimer = null;
   let idleTimer = null;
   let fitIndex = 0;
   let volumeIndex = 0;
 
+  /**
+   * Configura teto limpo de banda (b=AS:16000) sem x-google-min-bitrate (que gerava rajadas UDP e artefatos)
+   * e habilita recepção estéreo Opus 256 kbps conforme RFC 7587.
+   */
+  function enhanceAnswerSdp(answerSdp) {
+    if (!answerSdp) return answerSdp;
+
+    const lines = answerSdp.split('\r\n');
+    const opusPts = new Set();
+
+    for (const line of lines) {
+      const m = line.match(/^a=rtpmap:(\d+)\s+([a-zA-Z0-9-]+)\//);
+      if (m && m[2].toUpperCase() === 'OPUS') {
+        opusPts.add(m[1]);
+      }
+    }
+
+    let currentMedia = null;
+    const out = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+
+      if (line.startsWith('m=video ')) {
+        currentMedia = 'video';
+        out.push(line);
+        if (lines[i + 1] && lines[i + 1].startsWith('c=')) {
+          out.push(lines[++i]);
+        }
+        out.push('b=AS:16000');
+        continue;
+      }
+
+      if (line.startsWith('m=audio ')) {
+        currentMedia = 'audio';
+        out.push(line);
+        continue;
+      }
+
+      if (line.startsWith('m=')) {
+        currentMedia = 'other';
+        out.push(line);
+        continue;
+      }
+
+      if (currentMedia === 'video' && (line.startsWith('b=AS:') || line.startsWith('b=TIAS:'))) {
+        continue;
+      }
+
+      if (currentMedia === 'audio' && line.startsWith('a=fmtp:')) {
+        const m = line.match(/^a=fmtp:(\d+)\s+(.*)$/);
+        if (m && opusPts.has(m[1])) {
+          let params = m[2];
+          if (!params.includes('stereo=')) {
+            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=256000;useinbandfec=1';
+          }
+          out.push(`a=fmtp:${m[1]} ${params}`);
+          continue;
+        }
+      }
+
+      out.push(line);
+    }
+
+    return out.join('\r\n');
+  }
+
+  function updateLocalMirrorNotice() {
+    const isSamePc =
+      Boolean(myDevice.isLocalhost) ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1';
+
+    if (isSamePc && isStreamActive && !mirrorToastDismissed) {
+      localMirrorToast.classList.remove('hidden');
+    } else {
+      localMirrorToast.classList.add('hidden');
+    }
+  }
+
+  btnDismissMirrorToast.addEventListener('click', () => {
+    mirrorToastDismissed = true;
+    localMirrorToast.classList.add('hidden');
+  });
+
   function renderDeviceIdentities() {
     const selfLabel = `${myDevice.deviceName} • ${myDevice.browser}`;
-    tvSelfBadge.textContent = `Este aparelho: ${selfLabel}`;
+    tvSelfBadge.textContent = `Tela: ${selfLabel}`;
     menuSelfDevice.textContent = `${selfLabel} (${myDevice.resolution})`;
 
     if (senderSummary && senderSummary.connected) {
@@ -75,7 +164,7 @@
       const pcLabel = sDev
         ? `${sDev.deviceName} • ${sDev.browser}`
         : senderSummary.hostName || 'PC Conectado';
-      tvSenderBadge.textContent = `Emissor: ${pcLabel}`;
+      tvSenderBadge.textContent = `PC: ${pcLabel}`;
       tvSenderBadge.classList.add('online');
       tvSenderBadge.classList.remove('muted');
       menuSenderDevice.textContent = `${pcLabel} (${senderSummary.ip || 'LAN'})`;
@@ -83,18 +172,18 @@
       if (senderSummary.isStreaming && senderSummary.streamMeta) {
         const meta = senderSummary.streamMeta;
         menuStreamInfo.textContent = `${meta.qualityLabel || 'Ativo'} • ${
-          meta.hasAudio ? 'Com áudio' : 'Somente vídeo'
+          meta.hasAudio ? 'Som Estéreo' : 'Somente imagem'
         }`;
       } else {
-        menuStreamInfo.textContent = isStreamActive ? 'Recebendo vídeo' : 'Conectado (em espera)';
+        menuStreamInfo.textContent = isStreamActive ? 'Recebendo ao vivo' : 'Conectado (pronto)';
       }
     } else {
-      const hostHint = (senderSummary && senderSummary.hostName) ? ` (${senderSummary.hostName})` : '';
-      tvSenderBadge.textContent = `Emissor${hostHint}: aguardando painel do PC`;
+      const hostHint = senderSummary && senderSummary.hostName ? ` (${senderSummary.hostName})` : '';
+      tvSenderBadge.textContent = `PC${hostHint}: aguardando início`;
       tvSenderBadge.classList.remove('online');
       tvSenderBadge.classList.add('muted');
       menuSenderDevice.textContent = `Aguardando abertura do painel no PC${hostHint}`;
-      menuStreamInfo.textContent = 'Inativo';
+      menuStreamInfo.textContent = 'Em espera';
     }
 
     btnMenuMute.textContent = tvVideo.muted ? 'Ativar Som' : 'Silenciar Som';
@@ -166,6 +255,7 @@
 
   function updateOverlayUi() {
     renderDeviceIdentities();
+    updateLocalMirrorNotice();
 
     if (isStreamActive) {
       waitingOverlay.classList.remove('waiting-bg');
@@ -174,9 +264,9 @@
         waitingOverlay.classList.add('hidden');
       } else {
         waitingOverlay.classList.remove('hidden');
-        waitingText.textContent = 'Transmissão recebida!';
+        waitingText.textContent = 'Transmissão ao vivo pronta!';
         btnActivate.classList.remove('hidden');
-        subStatus.textContent = 'Pressione OK no controle remoto para liberar o som e a tela cheia';
+        subStatus.textContent = 'Aperte OK no controle remoto para ouvir o som em tela cheia';
         focusActivateButton();
       }
     } else {
@@ -187,12 +277,12 @@
       if (audioUnlockedByUser) {
         btnActivate.classList.add('hidden');
         subStatus.textContent =
-          'Áudio liberado — a imagem abrirá automaticamente assim que o PC iniciar';
+          'Tudo pronto nesta TV! Assim que você clicar em Iniciar no PC, a imagem abrirá sozinha.';
       } else {
         btnActivate.classList.remove('hidden');
         subStatus.textContent = socket.connected
-          ? 'Conectado na rede local — aguardando início no PC'
-          : 'Reconectando ao servidor local...';
+          ? 'Conectado na rede Wi-Fi — aguardando início no computador'
+          : 'Reconectando ao computador...';
         focusActivateButton();
       }
     }
@@ -338,7 +428,7 @@
   socket.on('force-disconnected', () => {
     cleanupPeerConnection(true);
     waitingText.textContent = 'Desconectado pelo painel do PC';
-    subStatus.textContent = 'Recarregue a página ou clique em Reconectar no Menu para voltar';
+    subStatus.textContent = 'Abra o Menu acima e clique em Reconectar quando quiser voltar';
   });
 
   socket.on('tv-registered', ({ serverIp, isSenderStreaming, sender }) => {
@@ -354,7 +444,7 @@
   });
 
   socket.on('stream-available', () => {
-    subStatus.textContent = 'Negociando vídeo em baixa latência...';
+    subStatus.textContent = 'Conectando imagem em 60 fps...';
   });
 
   socket.on('stream-stopped', () => {
@@ -426,7 +516,13 @@
       }
 
       const answer = await currentPc.createAnswer();
-      await currentPc.setLocalDescription(answer);
+      const enhancedSdp = enhanceAnswerSdp(answer.sdp);
+
+      try {
+        await currentPc.setLocalDescription({ type: answer.type, sdp: enhancedSdp });
+      } catch (_sdpErr) {
+        await currentPc.setLocalDescription(answer);
+      }
 
       socket.emit('webrtc-answer', {
         targetId: senderId,
