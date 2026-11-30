@@ -40,6 +40,7 @@
   const btnRemReconnect = document.getElementById('btnRemReconnect');
 
   const presetChips = document.querySelectorAll('.rem-preset-chip[data-preset]');
+  const pcKeyBtns = document.querySelectorAll('[data-pc-key]');
   const btnRemStopStream = document.getElementById('btnRemStopStream');
 
   const remPinOverlay = document.getElementById('remPinOverlay');
@@ -185,6 +186,19 @@
 
   btnRemReconnect.addEventListener('click', () => {
     sendRemoteCommand('reconnect');
+  });
+
+  pcKeyBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.pcKey;
+      if (!key) return;
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(15);
+        } catch (_err) {}
+      }
+      sendRemoteCommand('pc-media-key', { key });
+    });
   });
 
   presetChips.forEach((chip) => {

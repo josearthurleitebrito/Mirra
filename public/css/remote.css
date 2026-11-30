@@ -124,6 +124,67 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+
+.sub-hint {
+  font-size: 0.7rem;
+  color: var(--m-text-3);
+}
+
+/* Controles de Transporte do Player no PC */
+.transport-row {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1fr;
+  gap: 8px;
+}
+
+.transport-btn {
+  background-color: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-md);
+  min-height: 58px;
+  padding: 10px 8px;
+  color: var(--m-text-1);
+  font-family: var(--m-font-sans);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.transport-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.transport-btn span {
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+
+.transport-btn:active {
+  transform: scale(0.96);
+  border-color: var(--m-signal);
+}
+
+.transport-primary {
+  background-color: var(--m-signal);
+  color: var(--m-signal-ink);
+  border-color: transparent;
+}
+
+.transport-primary span {
+  font-weight: 700;
+}
+
+.transport-sub-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .vol-number {

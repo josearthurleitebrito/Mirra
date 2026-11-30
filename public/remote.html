@@ -52,6 +52,40 @@
         </div>
       </section>
 
+      <!-- Controle do Player de Vídeo no PC (Filme / Série) -->
+      <section class="remote-card">
+        <div class="section-head">
+          <span class="label-cap">Player de Vídeo no PC</span>
+          <span class="sub-hint">YouTube · Stremio · VLC · Browser</span>
+        </div>
+
+        <div class="transport-row">
+          <button type="button" class="transport-btn" data-pc-key="seek_back" aria-label="Voltar 10 segundos">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>
+            <span>&minus;10s</span>
+          </button>
+
+          <button type="button" class="transport-btn transport-primary" data-pc-key="play_pause" aria-label="Play ou Pause no PC">
+            <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 15 12 6 20 6 4"/><rect x="17" y="4" width="3" height="16" rx="1"/></svg>
+            <span>Play / Pause</span>
+          </button>
+
+          <button type="button" class="transport-btn" data-pc-key="seek_forward" aria-label="Avançar 10 segundos">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+            <span>+10s</span>
+          </button>
+        </div>
+
+        <div class="transport-sub-row">
+          <button type="button" class="m-btn m-btn-secondary m-btn-sm" data-pc-key="fullscreen">
+            Tela Cheia no Player (F)
+          </button>
+          <button type="button" class="m-btn m-btn-secondary m-btn-sm" data-pc-key="space">
+            Tecla Espaço
+          </button>
+        </div>
+      </section>
+
       <!-- Controle Tátil de Volume da TV -->
       <section class="remote-card">
         <div class="section-head">

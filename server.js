@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 
@@ -113,6 +113,78 @@ function isMobilePhoneUserAgent(ua = '') {
 
 function generateFourDigitPin() {
   return String(crypto.randomInt(1000, 10000));
+}
+
+/**
+ * Worker PowerShell persistente e leve no Windows para disparar teclas de mídia/player
+ * com latência < 15ms sem exigir compilação C++ nativa. Aceita apenas códigos fixos mapeados.
+ */
+const ALLOWED_MEDIA_VK = {
+  play_pause: 0xb3, // VK_MEDIA_PLAY_PAUSE (funciona globalmente no Chrome, VLC, Spotify, etc.)
+  space: 0x20, // VK_SPACE (fallback p/ players web focados)
+  seek_back: 0x25, // VK_LEFT (-5s / -10s no player ativo)
+  seek_forward: 0x27, // VK_RIGHT (+5s / +10s no player ativo)
+  fullscreen: 0x46 // Tecla 'F' (tela cheia na maioria dos players de vídeo)
+};
+
+let winKeyWorker = null;
+
+function ensureWinKeyWorker() {
+  if (process.platform !== 'win32') return null;
+  if (winKeyWorker && !winKeyWorker.killed) return winKeyWorker;
+
+  const psScript = [
+    'Add-Type -TypeDefinition @"',
+    'using System;',
+    'using System.Runtime.InteropServices;',
+    'public class MirraKey {',
+    '  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);',
+    '}',
+    '"@',
+    'while (($line = [Console]::In.ReadLine()) -ne $null) {',
+    '  $vk = 0',
+    '  if ([byte]::TryParse($line.Trim(), [ref]$vk)) {',
+    '    [MirraKey]::keybd_event($vk, 0, 0, [UIntPtr]::Zero)',
+    '    [MirraKey]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)',
+    '  }',
+    '}'
+  ].join('\n');
+
+  try {
+    winKeyWorker = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psScript],
+      {
+        stdio: ['pipe', 'ignore', 'ignore'],
+        windowsHide: true
+      }
+    );
+    winKeyWorker.on('exit', () => {
+      winKeyWorker = null;
+    });
+    winKeyWorker.on('error', () => {
+      winKeyWorker = null;
+    });
+  } catch (_err) {
+    winKeyWorker = null;
+  }
+
+  return winKeyWorker;
+}
+
+function triggerHostPlayerKey(keyAction) {
+  const vk = ALLOWED_MEDIA_VK[keyAction];
+  if (!vk || process.platform !== 'win32') return false;
+
+  const worker = ensureWinKeyWorker();
+  if (!worker || !worker.stdin || !worker.stdin.writable) return false;
+
+  try {
+    worker.stdin.write(`${vk}\n`);
+    return true;
+  } catch (_err) {
+    return false;
+  }
 }
 
 app.get('/favicon.ico', (_req, res) => {
@@ -710,6 +782,8 @@ io.on('connection', (socket) => {
       command === 'reconnect'
     ) {
       applyCommandToTvs(command, payload);
+    } else if (command === 'pc-media-key' && payload.key) {
+      triggerHostPlayerKey(String(payload.key));
     } else if (command === 'set-preset' && senderSocketId && payload.presetKey) {
       activePresetKey = payload.presetKey;
       io.to(senderSocketId).emit('remote-change-preset', { presetKey: payload.presetKey });
