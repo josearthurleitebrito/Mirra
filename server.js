@@ -210,7 +210,7 @@ app.get('/api/info', async (req, res) => {
       margin: 1,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#090D10',
+        dark: '#09090B',
         light: '#E4E4E7'
       }
     };

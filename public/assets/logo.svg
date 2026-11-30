@@ -1,10 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 44" fill="none">
-  <rect x="1" y="2" width="40" height="40" rx="10" fill="#0E1519" stroke="#1F2D34" stroke-width="1.5"/>
-  <rect x="13" y="10" width="21" height="14" rx="2.5" stroke="#14B8A6" stroke-width="2"/>
-  <rect x="8" y="16" width="17" height="12" rx="2.2" fill="#0E1519" stroke="#F1F5F9" stroke-width="2"/>
-  <path d="M13.5 24.5a4 4 0 0 1 4-4" stroke="#14B8A6" stroke-width="1.8" stroke-linecap="round"/>
-  <circle cx="16.5" cy="24.5" r="1.2" fill="#14B8A6"/>
-  <text x="52" y="28" fill="#F1F5F9" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="21" font-weight="700" letter-spacing="-0.5">Mirra</text>
-  <circle cx="112" cy="22" r="2" fill="#14B8A6"/>
-  <text x="121" y="26.5" fill="#7C8D96" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="600" letter-spacing="0.8">CAST</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 44" fill="none">
+  <!-- Badge Logo 3 -->
+  <rect x="1" y="2" width="40" height="40" rx="10" fill="#111115" stroke="#27272F" stroke-width="1.2"/>
+  <path
+    d="M25.5 13H10.5C9.67157 13 9 13.6716 9 14.5V26.8C9 27.6284 9.67157 28.3 10.5 28.3H31.5C32.3284 28.3 33 27.6284 33 26.8V18"
+    stroke="#F5F5F7"
+    stroke-width="2.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <rect x="18" y="23.5" width="2.7" height="4.2" rx="0.5" fill="#F5F5F7"/>
+  <rect x="22.6" y="20.4" width="2.7" height="7.3" rx="0.5" fill="#F5F5F7"/>
+  <rect x="27.2" y="17.2" width="2.7" height="10.5" rx="0.5" fill="#F5F5F7"/>
+  <circle cx="31.3" cy="13" r="3" fill="#E09F5A"/>
+  <rect x="16" y="31.5" width="10" height="2.1" rx="1" fill="#F5F5F7"/>
+
+  <!-- Tipografia Neo-Grotesca Limpa -->
+  <text x="51" y="29" fill="#F5F5F7" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.6">Mirra</text>
 </svg>
