@@ -3,23 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mirra — Painel &amp; Menu Central</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%233b82f6'/></svg>" />
+  <title>Mirra — Transmissão Local</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="stylesheet" href="/css/ui-kit.css" />
   <link rel="stylesheet" href="/css/sender.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Barra Superior + Menu Unificado -->
+    <!-- Cabeçalho Minimalista -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot" id="streamDot"></span>
-        <div>
-          <h1>Mirra</h1>
-          <p class="subtitle" id="hostSubtitle">Espelhamento local inteligente via WebRTC</p>
+        <div class="brand-mark">
+          <img src="/assets/icon.svg" alt="Mirra" width="34" height="34" />
+          <span class="brand-dot" id="streamDot"></span>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>Mirra</h1>
+            <span class="brand-tag">LAN Cast</span>
+          </div>
+          <p class="subtitle" id="hostSubtitle">Espelhamento direto via rede local</p>
         </div>
       </div>
 
-      <nav class="main-menu" aria-label="Menu principal">
+      <nav class="main-menu" aria-label="Navegação principal">
         <button type="button" class="menu-tab active" data-tab="transmitir">
           Transmitir
         </button>
@@ -27,206 +34,297 @@
           Dispositivos <span class="tab-count" id="menuTvCount">0</span>
         </button>
         <button type="button" class="menu-tab" data-tab="conectar">
-          QR &amp; Rede
+          Rede &amp; QR
         </button>
         <button type="button" class="menu-tab" data-tab="diagnostico">
-          Diagnóstico
+          Sistema
         </button>
-        <a href="/tv" class="menu-tab menu-link" title="Alternar este aparelho para tela receptora (Modo TV)">
-          Modo Receptor (TV)
+        <a href="/kit" class="menu-tab" title="Visualizar UI Kit e Identidade Visual">
+          UI Kit
+        </a>
+        <a href="/tv" class="menu-tab menu-link" title="Alternar para receptor de TV">
+          Modo TV
         </a>
       </nav>
     </header>
 
     <main class="container">
-      <!-- Aviso automático caso esteja em WebView interno (ex: Antigravity / Electron) -->
-      <div class="alert-banner webview-alert hidden" id="webviewWarning">
+      <!-- Avisos Contextuais Limpos -->
+      <div class="alert-banner hidden" id="webviewWarning">
         <div class="alert-content">
-          <strong>Navegador interno detectado (<span id="webviewName">WebView</span>):</strong>
-          Navegadores embutidos em IDEs bloqueiam a janela do sistema para captura de tela. Abra no Chrome, Edge ou Brave para transmitir.
+          <strong>Navegador embutido (<span id="webviewName">WebView</span>)</strong>
+          <span>Para liberar a seleção de monitor do sistema, abra o painel no navegador principal do computador.</span>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="btnOpenExternalBrowser">
-          Abrir no Navegador do PC
+        <button type="button" class="m-btn m-btn-primary m-btn-sm alert-btn" id="btnOpenExternalBrowser">
+          Abrir no Navegador
         </button>
       </div>
 
-      <!-- Aviso caso aberto fora de localhost sem HTTPS -->
       <div class="alert-banner hidden" id="secureContextWarning">
         <div class="alert-content">
-          <strong>Acesso fora de localhost:</strong> Para liberar captura de tela sem HTTPS no PC, acesse por
-          <a href="http://localhost:3000/sender">http://localhost:3000/sender</a>.
+          <strong>Contexto local necessário:</strong> Acesse via
+          <a href="http://localhost:3000/sender">http://localhost:3000/sender</a> no computador para habilitar captura sem HTTPS.
         </div>
       </div>
 
-      <!-- Sugestão caso aberto em uma TV/Celular -->
       <div class="alert-banner info hidden" id="receiverSuggestionBanner">
         <div class="alert-content">
-          Detectamos que você está em <strong id="suggestedDeviceLabel">uma Smart TV / Celular</strong>. Deseja ir para a tela receptora?
+          <strong>Dispositivo detectado: <span id="suggestedDeviceLabel">Smart TV / Mobile</span></strong>
+          <span>Deseja alternar para a tela receptora em tela cheia?</span>
         </div>
-        <a href="/tv" class="btn btn-primary btn-sm">Ir para Modo TV</a>
+        <a href="/tv" class="m-btn m-btn-primary m-btn-sm alert-btn">Abrir Modo TV</a>
+      </div>
+
+      <div class="alert-banner info hidden" id="sameMachineTvWarning">
+        <div class="alert-content">
+          <strong>Receptor aberto neste mesmo PC:</strong>
+          <span>Manter uma aba <code>/tv</code> visível no monitor capturado gera repetição de imagem (espelho infinito). Minimize a aba local ou acesse pela Smart TV.</span>
+        </div>
       </div>
 
       <div class="alert-banner error hidden" id="errorBanner"></div>
 
-      <!-- Resumo Rápido de Ambos os Dispositivos -->
-      <section class="devices-pair" aria-label="Dispositivos detectados">
-        <div class="device-chip">
-          <span class="device-role-label">Este Dispositivo (Emissor)</span>
-          <strong id="localDeviceTitle">Detectando dispositivo...</strong>
-          <small id="localDeviceMeta">--</small>
+      <!-- Barra Linear de Status do Link (Origem <-> Destino) -->
+      <section class="signal-bar" aria-label="Link entre dispositivos">
+        <div class="signal-node">
+          <span class="node-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </span>
+          <div class="node-meta">
+            <span class="node-label">Emissor</span>
+            <strong id="localDeviceTitle">Detectando...</strong>
+            <small id="localDeviceMeta">--</small>
+          </div>
         </div>
 
-        <div class="pair-arrow" aria-hidden="true">&rarr;</div>
+        <div class="signal-link" id="bridgeConnector" aria-hidden="true">
+          <span class="signal-line"></span>
+          <span class="signal-state" id="connectorLabel">Pronto</span>
+          <span class="signal-line"></span>
+        </div>
 
-        <button type="button" class="device-chip clickable-chip" id="receiverSummaryChip">
-          <div class="chip-top-row">
-            <span class="device-role-label">Receptor Conectado</span>
-            <span class="status-indicator" id="tvStatusDot"></span>
+        <button type="button" class="signal-node node-interactive" id="receiverSummaryChip">
+          <span class="node-icon tv-node-icon" id="tvBridgeIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="7" y1="22" x2="17" y2="22"/></svg>
+          </span>
+          <div class="node-meta">
+            <div class="node-label-row">
+              <span class="node-label">Receptor</span>
+              <span class="m-dot" id="tvStatusDot"></span>
+            </div>
+            <strong id="remoteDeviceTitle">Nenhuma TV conectada</strong>
+            <small id="remoteDeviceMeta">Abra o endereço ao lado na Smart TV</small>
           </div>
-          <strong id="remoteDeviceTitle">Aguardando Smart TV ou dispositivo...</strong>
-          <small id="remoteDeviceMeta">Clique para gerenciar dispositivos conectados</small>
         </button>
       </section>
 
       <!-- ABA 1: TRANSMITIR -->
       <section class="tab-panel active" id="tab-transmitir">
-        <div class="grid">
-          <div class="card">
-            <div class="card-header">
-              <h2>Controle de Transmissão</h2>
-              <span class="stream-badge" id="streamStateBadge">Inativo</span>
+        <div class="workspace-grid">
+          <!-- Painel de Transmissão -->
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Transmissão de Tela</h2>
+                <p class="panel-sub">Selecione o perfil de sinal para sua rede local</p>
+              </div>
+              <span class="m-badge" id="streamStateBadge">Standby</span>
             </div>
 
-            <div class="controls-grid">
-              <div class="field">
-                <label for="qualitySelect">Qualidade / Taxa de quadros</label>
-                <select id="qualitySelect">
-                  <option value="720p30">720p 30fps (Menor uso de rede)</option>
-                  <option value="1080p30" selected>1080p 30fps (Recomendado)</option>
-                  <option value="1080p60">1080p 60fps (Alta fluidez)</option>
-                </select>
-              </div>
+            <!-- Seletor Clean de Perfis (Zero emojis, ícones vetoriais precisos) -->
+            <div class="preset-grid" role="radiogroup" aria-label="Perfil de transmissão">
+              <button type="button" class="preset-card active" data-preset="1080p60_cinema" role="radio" aria-checked="true">
+                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+                <div class="preset-copy">
+                  <strong>1080p · 60 Hz</strong>
+                  <span>Filmes e uso geral</span>
+                </div>
+              </button>
 
-              <div class="field">
-                <label for="codecSelect">Codec de Vídeo</label>
-                <select id="codecSelect">
-                  <option value="h264" selected>H.264 (Melhor p/ Smart TV)</option>
-                  <option value="auto">Automático (VP8 / VP9 / H.264)</option>
-                </select>
-              </div>
+              <button type="button" class="preset-card" data-preset="1080p60_game" role="radio" aria-checked="false">
+                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <div class="preset-copy">
+                  <strong>Baixa Latência</strong>
+                  <span>1080p · 60 Hz alto fluxo</span>
+                </div>
+              </button>
 
-              <div class="field">
-                <label for="audioToggleSelect">Áudio do Sistema</label>
-                <select id="audioToggleSelect">
-                  <option value="on" selected>Compartilhar áudio do PC</option>
-                  <option value="off">Somente vídeo (sem som)</option>
-                </select>
+              <button type="button" class="preset-card" data-preset="1080p30_sharp" role="radio" aria-checked="false">
+                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                <div class="preset-copy">
+                  <strong>Nitidez Texto</strong>
+                  <span>1080p · leitura e código</span>
+                </div>
+              </button>
+
+              <button type="button" class="preset-card" data-preset="720p60_light" role="radio" aria-checked="false">
+                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                <div class="preset-copy">
+                  <strong>Alcance Wi-Fi</strong>
+                  <span>720p · 60 Hz econômico</span>
+                </div>
+              </button>
+            </div>
+
+            <!-- Monitor de Preview -->
+            <div class="preview-wrapper" id="previewWrapper">
+              <video id="previewVideo" autoplay muted playsinline></video>
+              <div class="preview-placeholder" id="previewPlaceholder">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M2 16.1A5 5 0 0 1 5.9 20"/><path d="M2 12.05A9 9 0 0 1 9.95 20"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/>
+                </svg>
+                <span>Monitor pronto para espelhamento</span>
+                <small>Selecione Tela Cheia &rarr; Monitor 1 e marque Compartilhar áudio do sistema</small>
+              </div>
+              <div class="preview-meta hidden" id="previewMeta">
+                <span id="previewResolution">--</span>
+                <span id="previewLiveBitrate">Conectando...</span>
+                <span id="previewAudioStatus">--</span>
               </div>
             </div>
 
+            <!-- Barra de Ação Principal -->
             <div class="actions-bar">
-              <button type="button" class="btn btn-primary btn-lg" id="btnStart">
+              <button type="button" class="m-btn m-btn-primary m-btn-lg" id="btnStart">
+                <svg class="m-icon m-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16.1A5 5 0 0 1 5.9 20"/><path d="M2 12.05A9 9 0 0 1 9.95 20"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
                 Iniciar Espelhamento
               </button>
-              <button type="button" class="btn btn-danger btn-lg hidden" id="btnStop">
+
+              <button type="button" class="m-btn m-btn-danger m-btn-lg hidden" id="btnStop">
+                <svg class="m-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
                 Parar Transmissão
               </button>
             </div>
 
-            <p class="hint">
-              Na janela que abrir, escolha <strong>Tela Cheia &rarr; Monitor 1</strong> e marque
-              <strong>Compartilhar áudio do sistema</strong>.
-            </p>
+            <!-- Parâmetros Técnicos Discretos -->
+            <details class="advanced-drawer">
+              <summary>
+                <span>Parâmetros de codificação e áudio</span>
+                <span class="drawer-chevron" aria-hidden="true">+</span>
+              </summary>
+              <div class="controls-grid">
+                <div class="field">
+                  <label for="qualitySelect">Taxa de bits</label>
+                  <select id="qualitySelect" class="m-select">
+                    <option value="1080p60_cinema" selected>1080p 60Hz · 10 Mbps</option>
+                    <option value="1080p60_game">1080p 60Hz · 14 Mbps</option>
+                    <option value="1080p30_sharp">1080p 30Hz · 8 Mbps</option>
+                    <option value="720p60_light">720p 60Hz · 6 Mbps</option>
+                  </select>
+                </div>
 
-            <div class="preview-wrapper">
-              <video id="previewVideo" autoplay muted playsinline></video>
-              <div class="preview-placeholder" id="previewPlaceholder">
-                <span>Preview local desativado</span>
-                <small>O preview permanece mutado no PC para evitar eco</small>
+                <div class="field">
+                  <label for="codecSelect">Codec</label>
+                  <select id="codecSelect" class="m-select">
+                    <option value="h264" selected>H.264 (Hardware Smart TV)</option>
+                    <option value="vp8">VP8 (Alternativo)</option>
+                    <option value="vp9">VP9 (Texto de alta precisão)</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="audioToggleSelect">Áudio do sistema</label>
+                  <select id="audioToggleSelect" class="m-select">
+                    <option value="on" selected>Estéreo 256 kbps</option>
+                    <option value="off">Desativado</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="previewToggleSelect">Monitoramento local</label>
+                  <select id="previewToggleSelect" class="m-select">
+                    <option value="on" selected>Ativo (mutado)</option>
+                    <option value="off">Pausado (+GPU livre)</option>
+                  </select>
+                </div>
               </div>
-              <div class="preview-meta hidden" id="previewMeta">
-                <span id="previewResolution">--</span>
-                <span id="previewAudioStatus">--</span>
-              </div>
-            </div>
+            </details>
           </div>
 
-          <aside class="card tv-card">
-            <div class="card-header">
-              <h2>Conectar Smart TV</h2>
+          <!-- Painel de Conexão da Smart TV -->
+          <aside class="panel tv-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Conectar Smart TV</h2>
+                <p class="panel-sub">Acesso direto pelo navegador da TV</p>
+              </div>
             </div>
 
-            <p class="tv-instructions">
-              Digite no navegador da TV (ele detecta a TV automaticamente) ou escaneie o QR Code:
-            </p>
-
-            <div class="url-box">
-              <code id="tvUrlText">Carregando IP...</code>
-              <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
+            <div class="qr-stage">
+              <div class="qr-wrapper">
+                <img id="qrCodeImg" alt="QR Code da Smart TV" class="hidden" />
+                <div id="qrLoading" class="qr-loading">Gerando...</div>
+              </div>
             </div>
 
-            <div class="qr-wrapper">
-              <img id="qrCodeImg" alt="QR Code para abrir a rota /tv" class="hidden" />
-              <div id="qrLoading" class="qr-loading">Gerando QR Code...</div>
+            <div class="field">
+              <label>Endereço na mesma rede Wi-Fi</label>
+              <div class="url-box">
+                <code id="tvUrlText">Carregando...</code>
+                <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
+              </div>
             </div>
 
-            <ul class="steps-list">
-              <li>1. Abra o link acima na Smart TV (mesmo Wi-Fi).</li>
-              <li>2. Clique em <strong>Iniciar Espelhamento</strong> neste PC.</li>
-              <li>3. Na TV, aperte <strong>OK</strong> no botão central para som + tela cheia.</li>
-            </ul>
+            <ol class="clean-steps">
+              <li><span>01</span><div>Abra o endereço acima no navegador da TV.</div></li>
+              <li><span>02</span><div>Clique em <strong>Iniciar Espelhamento</strong> neste PC.</div></li>
+              <li><span>03</span><div>Confirme com <strong>OK</strong> no controle da TV para áudio e tela cheia.</div></li>
+            </ol>
           </aside>
         </div>
       </section>
 
       <!-- ABA 2: DISPOSITIVOS -->
       <section class="tab-panel" id="tab-dispositivos">
-        <div class="grid devices-tab-grid">
-          <div class="card">
-            <div class="card-header">
-              <h2>Emissor (Este Aparelho)</h2>
-              <span class="pill-tag">Origem</span>
+        <div class="workspace-grid devices-tab-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Origem (Este Computador)</h2>
+              <span class="m-badge">Host</span>
             </div>
             <div class="device-detail-list" id="senderDetailsBox"></div>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <h2>Receptores Conectados</h2>
-              <span class="pill-tag" id="receiversCountBadge">0 conectados</span>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Receptores na Rede</h2>
+              <span class="m-badge" id="receiversCountBadge">0 conectados</span>
             </div>
             <div id="receiversList" class="receivers-list">
-              <p class="empty-state">Nenhum receptor conectado no momento. Abra a URL na Smart TV ou outro dispositivo.</p>
+              <p class="empty-state">Nenhum receptor conectado.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ABA 3: QR & REDE -->
+      <!-- ABA 3: REDE & QR -->
       <section class="tab-panel" id="tab-conectar">
-        <div class="card">
-          <div class="card-header">
-            <h2>Configuração de Rede Local &amp; Acesso Rápido</h2>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Interfaces de Rede &amp; Endereços</h2>
+              <p class="panel-sub">Selecione o adaptador conectado ao mesmo roteador da Smart TV</p>
+            </div>
           </div>
 
           <div class="network-grid">
-            <div>
-              <div class="field" style="margin-bottom: 16px;">
-                <label for="interfaceSelect">Interface de Rede (IPv4 detectado)</label>
-                <select id="interfaceSelect"></select>
+            <div class="network-fields">
+              <div class="field">
+                <label for="interfaceSelect">Interface IPv4 ativa</label>
+                <select id="interfaceSelect" class="m-select"></select>
               </div>
 
-              <div class="field" style="margin-bottom: 12px;">
-                <label>Link curto com detecção automática de TV</label>
-                <div class="url-box" style="margin-bottom: 0;">
+              <div class="field">
+                <label>Endereço curto (auto-detecção de dispositivo)</label>
+                <div class="url-box compact-url-box">
                   <code id="shortTvUrlText">--</code>
                   <button type="button" class="btn-copy" id="btnCopyShortUrl">Copiar</button>
                 </div>
               </div>
 
               <div class="field">
-                <label>Link direto do Receptor (/tv)</label>
-                <div class="url-box" style="margin-bottom: 0;">
+                <label>Rota direta do receptor</label>
+                <div class="url-box compact-url-box">
                   <code id="directTvUrlText">--</code>
                   <button type="button" class="btn-copy" id="btnCopyDirectUrl">Copiar</button>
                 </div>
@@ -235,37 +333,43 @@
 
             <div class="qr-large-box">
               <div class="qr-wrapper qr-lg">
-                <img id="qrCodeImgLarge" alt="QR Code ampliado da TV" class="hidden" />
+                <img id="qrCodeImgLarge" alt="QR Code ampliado" class="hidden" />
               </div>
-              <small class="text-muted">Aponte a câmera ou leitor para abrir direto no receptor</small>
+              <small class="text-muted">Leitura rápida via câmera</small>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ABA 4: DIAGNÓSTICO & FIREWALL -->
+      <!-- ABA 4: SISTEMA & FIREWALL -->
       <section class="tab-panel" id="tab-diagnostico">
-        <div class="grid">
-          <div class="card">
-            <div class="card-header">
-              <h2>Verificação Automática do Ambiente</h2>
+        <div class="workspace-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Diagnóstico de Recursos</h2>
+              <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnRunLoopbackTest">
+                Testar 1080p · 60Hz
+              </button>
+            </div>
+            <div class="diag-item hidden" id="loopbackTestResult" style="margin-bottom: 10px;">
+              <span>Resultado do Teste Real</span>
+              <strong id="loopbackTestValue">--</strong>
             </div>
             <ul class="diag-list" id="diagChecklist"></ul>
           </div>
 
-          <div class="card">
-            <div class="card-header">
-              <h2>Firewall do Windows (Porta 3000)</h2>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Regra de Firewall (Porta TCP 3000)</h2>
             </div>
-            <p class="tv-instructions">
-              Se a Smart TV estiver no mesmo Wi-Fi mas não carregar o IP do PC, execute este comando no
-              <strong>PowerShell como Administrador</strong>:
+            <p class="panel-sub" style="margin-bottom: 12px;">
+              Caso a Smart TV não alcance o endereço local, execute no PowerShell como Administrador:
             </p>
             <div class="code-block">
               <code id="firewallCmd">New-NetFirewallRule -DisplayName "Mirra - Porta 3000 (LAN)" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow -Profile Private,Domain</code>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyFirewall">
-              Copiar Comando PowerShell
+            <button type="button" class="m-btn m-btn-secondary m-btn-sm full-mobile-btn" id="btnCopyFirewall">
+              Copiar regra PowerShell
             </button>
           </div>
         </div>
