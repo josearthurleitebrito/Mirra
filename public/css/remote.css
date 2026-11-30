@@ -116,7 +116,7 @@ body {
 }
 
 .rem-telemetry b {
-  color: #2dd4bf;
+  color: var(--m-signal);
   font-weight: 600;
 }
 
@@ -202,9 +202,9 @@ body {
 }
 
 .vol-btn {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--m-radius-md);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
   background-color: var(--m-surface-2);
   border: 1px solid var(--m-border);
   color: var(--m-text-1);
