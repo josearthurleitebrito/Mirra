@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mirra — Controle Remoto</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="stylesheet" href="/css/ui-kit.css" />
+  <link rel="stylesheet" href="/css/remote.css" />
+</head>
+<body>
+  <div class="remote-shell">
+    <!-- Cabeçalho Compacto -->
+    <header class="remote-top">
+      <div class="remote-brand">
+        <img src="/assets/icon.svg" alt="Mirra" width="30" height="30" />
+        <div>
+          <h1>Mirra Remote</h1>
+          <span id="remoteHostLabel">Conectando...</span>
+        </div>
+      </div>
+
+      <a href="/tv" class="m-btn m-btn-secondary m-btn-sm" title="Assistir transmissão na tela deste aparelho">
+        Ver Tela
+      </a>
+    </header>
+
+    <main class="remote-main">
+      <!-- Status ao Vivo da Sessão -->
+      <section class="remote-card status-card">
+        <div class="status-row">
+          <div class="status-col">
+            <span class="label-cap">Emissor (PC)</span>
+            <strong id="remSenderName">--</strong>
+          </div>
+          <span class="m-badge" id="remStreamBadge">Standby</span>
+        </div>
+
+        <div class="status-row">
+          <div class="status-col">
+            <span class="label-cap">Tela Receptora (TV)</span>
+            <strong id="remTvName">Nenhuma TV conectada</strong>
+          </div>
+          <span class="m-dot" id="remTvDot"></span>
+        </div>
+
+        <div class="rem-telemetry hidden" id="remTelemetryBar">
+          <span><small>FPS</small> <b id="remTelFps">--</b></span>
+          <span><small>Bitrate</small> <b id="remTelBitrate">--</b></span>
+          <span><small>RTT</small> <b id="remTelRtt">--</b></span>
+          <span><small>Codec</small> <b id="remTelCodec">--</b></span>
+        </div>
+      </section>
+
+      <!-- Controle Tátil de Volume da TV -->
+      <section class="remote-card">
+        <div class="section-head">
+          <span class="label-cap">Volume da Smart TV</span>
+          <strong class="vol-number" id="remVolValue">100%</strong>
+        </div>
+
+        <div class="vol-pad">
+          <button type="button" class="vol-btn" id="btnRemVolDown" aria-label="Diminuir volume">&minus;</button>
+          <input type="range" id="remVolSlider" min="0" max="100" step="5" value="100" aria-label="Volume da TV" />
+          <button type="button" class="vol-btn" id="btnRemVolUp" aria-label="Aumentar volume">+</button>
+        </div>
+
+        <!-- Ações Principais de Sofá (2x2) -->
+        <div class="pad-grid">
+          <button type="button" class="pad-btn" id="btnRemMute">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            <strong id="remMuteText">Mutar TV</strong>
+            <small>Áudio da tela</small>
+          </button>
+
+          <button type="button" class="pad-btn" id="btnRemPause">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            <strong id="remPauseText">Pausar TV</strong>
+            <small>Congelar quadro</small>
+          </button>
+
+          <button type="button" class="pad-btn" id="btnRemFit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/></svg>
+            <strong id="remFitText">16:9 Padrão</strong>
+            <small>Cortar barras 21:9</small>
+          </button>
+
+          <button type="button" class="pad-btn" id="btnRemBlackout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <strong id="remBlackoutText">Modo Áudio</strong>
+            <small>Apagar tela OLED</small>
+          </button>
+        </div>
+
+        <button type="button" class="m-btn m-btn-secondary full-btn" id="btnRemReconnect">
+          Ressincronizar Sinal da TV
+        </button>
+      </section>
+
+      <!-- Controle de Qualidade e Sessão no PC -->
+      <section class="remote-card">
+        <div class="section-head">
+          <span class="label-cap">Qualidade no Emissor (PC)</span>
+        </div>
+
+        <div class="rem-presets" id="remPresetsGroup">
+          <button type="button" class="rem-preset-chip active" data-preset="1080p30_cinema">
+            Filmes 30Hz
+          </button>
+          <button type="button" class="rem-preset-chip" data-preset="1080p60_game">
+            60Hz Fluido
+          </button>
+          <button type="button" class="rem-preset-chip" data-preset="1080p30_sharp">
+            Texto Nítido
+          </button>
+          <button type="button" class="rem-preset-chip" data-preset="720p60_light">
+            720p Wi-Fi
+          </button>
+        </div>
+
+        <button type="button" class="m-btn m-btn-danger full-btn hidden" id="btnRemStopStream">
+          Encerrar Transmissão no PC
+        </button>
+      </section>
+    </main>
+
+    <!-- Overlay de PIN Opcional -->
+    <div class="rem-pin-overlay hidden" id="remPinOverlay">
+      <div class="rem-pin-box">
+        <img src="/assets/icon.svg" alt="Mirra" width="44" height="44" />
+        <h2>Digite o PIN da Sessão</h2>
+        <p id="remPinStatus">Código de 4 dígitos exibido na aba Sistema do PC</p>
+        <div class="rem-pin-digits" id="remPinDigits">_ _ _ _</div>
+        <div class="rem-pin-pad" id="remPinPad">
+          <button type="button" data-digit="1">1</button>
+          <button type="button" data-digit="2">2</button>
+          <button type="button" data-digit="3">3</button>
+          <button type="button" data-digit="4">4</button>
+          <button type="button" data-digit="5">5</button>
+          <button type="button" data-digit="6">6</button>
+          <button type="button" data-digit="7">7</button>
+          <button type="button" data-digit="8">8</button>
+          <button type="button" data-digit="9">9</button>
+          <button type="button" data-action="clear">Limpar</button>
+          <button type="button" data-digit="0">0</button>
+          <button type="button" data-action="submit" class="accent-key">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/device-detector.js"></script>
+  <script src="/js/remote.js"></script>
+</body>
+</html>
