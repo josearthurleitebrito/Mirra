@@ -1,0 +1,25 @@
+{
+  "name": "mirra",
+  "version": "1.0.0",
+  "description": "Espelhamento local de tela e áudio do PC para Smart TV via WebRTC na mesma rede local",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/josearthurleitebrito/Mirra.git"
+  },
+  "keywords": [
+    "webrtc",
+    "screen-mirroring",
+    "smart-tv",
+    "lan",
+    "socket.io"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  }
+}
