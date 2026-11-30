@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mirra — Visual &amp; UI Kit</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="stylesheet" href="/css/ui-kit.css" />
+  <style>
+    body {
+      background-color: var(--m-bg);
+      color: var(--m-text-1);
+      font-family: var(--m-font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .kit-top {
+      background-color: var(--m-surface-1);
+      border-bottom: 1px solid var(--m-border);
+      padding: 14px clamp(16px, 3vw, 32px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .kit-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px clamp(16px, 3vw, 24px) 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .kit-section {
+      background-color: var(--m-surface-1);
+      border: 1px solid var(--m-border);
+      border-radius: var(--m-radius-lg);
+      padding: 22px;
+    }
+    .kit-section h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .kit-section p {
+      font-size: 0.81rem;
+      color: var(--m-text-2);
+      margin-bottom: 18px;
+    }
+    .brand-showcase {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .brand-box {
+      background-color: var(--m-bg);
+      border: 1px solid var(--m-border);
+      border-radius: var(--m-radius-md);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-height: 130px;
+    }
+    .brand-box small {
+      font-family: var(--m-font-mono);
+      font-size: 0.72rem;
+      color: var(--m-text-3);
+    }
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .swatch {
+      background-color: var(--m-surface-2);
+      border: 1px solid var(--m-border);
+      border-radius: var(--m-radius-md);
+      overflow: hidden;
+    }
+    .swatch-color {
+      height: 54px;
+      border-bottom: 1px solid var(--m-border);
+    }
+    .swatch-meta {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .swatch-meta strong {
+      font-size: 0.81rem;
+    }
+    .swatch-meta code {
+      font-family: var(--m-font-mono);
+      font-size: 0.73rem;
+      color: var(--m-text-2);
+    }
+    .components-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .icons-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      gap: 10px;
+    }
+    .icon-tile {
+      background-color: var(--m-surface-2);
+      border: 1px solid var(--m-border);
+      border-radius: var(--m-radius-sm);
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--m-text-1);
+    }
+    .icon-tile svg {
+      width: 20px;
+      height: 20px;
+      color: var(--m-signal);
+    }
+    .icon-tile span {
+      font-family: var(--m-font-mono);
+      font-size: 0.7rem;
+      color: var(--m-text-2);
+    }
+  </style>
+</head>
+<body>
+  <header class="kit-top">
+    <img src="/assets/logo.svg" alt="Mirra Cast" height="34" />
+    <div class="components-row">
+      <a href="/sender" class="m-btn m-btn-secondary m-btn-sm">Voltar ao Emissor</a>
+      <a href="/tv" class="m-btn m-btn-primary m-btn-sm">Abrir Modo TV</a>
+    </div>
+  </header>
+
+  <main class="kit-wrap">
+    <section class="kit-section">
+      <h2>Marca &amp; Ícone Oficial</h2>
+      <p>Símbolo geométrico representando telas sobrepostas (PC e Smart TV em proporção 16:9) conectadas por ondas de sinal local.</p>
+      <div class="brand-showcase">
+        <div class="brand-box">
+          <img src="/assets/logo.svg" alt="Logo Horizontal Mirra" height="40" />
+          <small>/assets/logo.svg</small>
+        </div>
+        <div class="brand-box">
+          <div class="components-row">
+            <img src="/assets/icon.svg" alt="Ícone 64px" width="60" height="60" />
+            <img src="/assets/icon.svg" alt="Ícone 32px" width="32" height="32" />
+            <img src="/assets/icon.svg" alt="Ícone 16px" width="18" height="18" />
+          </div>
+          <small>/assets/icon.svg (60 · 32 · 18px)</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="kit-section">
+      <h2>Paleta de Sinal &amp; Superfícies</h2>
+      <p>Tons neutros de grafite/ardósia inspirados em molduras de TVs OLED, combinados ao verde-ciano óptico de sinal de rede.</p>
+      <div class="swatches">
+        <div class="swatch">
+          <div class="swatch-color" style="background:#090d10"></div>
+          <div class="swatch-meta"><strong>Carbon BG</strong><code>#090D10</code></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#10161b"></div>
+          <div class="swatch-meta"><strong>Panel Surface</strong><code>#10161B</code></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#161e25"></div>
+          <div class="swatch-meta"><strong>Control Surface</strong><code>#161E25</code></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#14b8a6"></div>
+          <div class="swatch-meta"><strong>Signal Teal</strong><code>#14B8A6</code></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#06b6d4"></div>
+          <div class="swatch-meta"><strong>Optical Cyan</strong><code>#06B6D4</code></div>
+        </div>
+        <div class="swatch">
+          <div class="swatch-color" style="background:#ef4444"></div>
+          <div class="swatch-meta"><strong>Broadcast Stop</strong><code>#EF4444</code></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="kit-section">
+      <h2>Componentes Base (ui-kit.css)</h2>
+      <p>Botões de alto contraste, indicadores de sinal e seletores reutilizados no PC e na Smart TV.</p>
+      <div class="components-row">
+        <button type="button" class="m-btn m-btn-primary">Ação Principal</button>
+        <button type="button" class="m-btn m-btn-secondary">Ação Secundária</button>
+        <button type="button" class="m-btn m-btn-danger">Encerrar Sinal</button>
+        <span class="m-badge m-badge-live"><span class="m-dot online"></span>1080p · 60Hz</span>
+        <span class="m-badge">Standby</span>
+      </div>
+    </section>
+
+    <section class="kit-section">
+      <h2>Iconografia Vetorial Própria</h2>
+      <p>Traço geométrico uniforme (1.8px) sem uso de emojis, mantendo leitura limpa em monitores e TVs.</p>
+      <div class="icons-grid">
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 16.1A5 5 0 0 1 5.9 20"/><path d="M2 12.05A9 9 0 0 1 9.95 20"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
+          <span>cast</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>pc</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="7" y1="22" x2="17" y2="22"/></svg>
+          <span>tv</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+          <span>wifi</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+          <span>60hz</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>low-latency</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M18 18h3v3h-3z"/></svg>
+          <span>qrcode</span>
+        </div>
+        <div class="icon-tile">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>firewall</span>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

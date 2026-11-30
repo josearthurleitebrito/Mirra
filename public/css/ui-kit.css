@@ -1,0 +1,194 @@
+/**
+ * Mirra Visual Kit & Design Tokens
+ * Estética: Clean Hardware / Broadcast & Rede (Grafite Neutro + Ciano de Sinal)
+ */
+:root {
+  /* Superfícies Neutras (Grafite / Ardósia Escura, zero roxo) */
+  --m-bg: #090d10;
+  --m-surface-1: #10161b;
+  --m-surface-2: #161e25;
+  --m-surface-3: #1d2730;
+
+  /* Bordas Precisas (1px) */
+  --m-border: #202b34;
+  --m-border-strong: #2e3d49;
+
+  /* Cores de Sinal / TV / Rede */
+  --m-signal: #14b8a6;
+  --m-signal-hover: #0d9488;
+  --m-signal-soft: rgba(20, 184, 166, 0.12);
+  --m-signal-border: rgba(20, 184, 166, 0.38);
+  --m-signal-ink: #042420;
+
+  --m-cyan: #06b6d4;
+  --m-cyan-soft: rgba(6, 182, 212, 0.12);
+
+  /* Estados Semânticos */
+  --m-live: #10b981;
+  --m-warn: #f59e0b;
+  --m-danger: #ef4444;
+  --m-danger-hover: #dc2626;
+
+  /* Tipografia */
+  --m-text-1: #f1f5f9;
+  --m-text-2: #94a3b8;
+  --m-text-3: #64748b;
+
+  --m-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --m-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+
+  /* Geometria (Raios retos/arquiteturais) */
+  --m-radius-sm: 7px;
+  --m-radius-md: 10px;
+  --m-radius-lg: 14px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.m-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.m-icon-md {
+  width: 19px;
+  height: 19px;
+}
+
+.m-icon-lg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Botões do Kit */
+.m-btn {
+  font-family: var(--m-font-sans);
+  border: 1px solid transparent;
+  border-radius: var(--m-radius-md);
+  padding: 10px 16px;
+  min-height: 40px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.m-btn-primary {
+  background-color: var(--m-signal);
+  color: var(--m-signal-ink);
+  font-weight: 700;
+}
+
+.m-btn-primary:hover {
+  background-color: #2dd4bf;
+}
+
+.m-btn-secondary {
+  background-color: var(--m-surface-2);
+  color: var(--m-text-1);
+  border-color: var(--m-border);
+}
+
+.m-btn-secondary:hover {
+  background-color: var(--m-surface-3);
+  border-color: var(--m-border-strong);
+}
+
+.m-btn-danger {
+  background-color: var(--m-danger);
+  color: #ffffff;
+}
+
+.m-btn-danger:hover {
+  background-color: var(--m-danger-hover);
+}
+
+.m-btn-lg {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  font-size: 0.94rem;
+}
+
+.m-btn-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  border-radius: var(--m-radius-sm);
+}
+
+/* Badges minimalistas */
+.m-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background-color: var(--m-surface-2);
+  color: var(--m-text-2);
+  border: 1px solid var(--m-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.m-badge-live {
+  background-color: var(--m-signal-soft);
+  color: #2dd4bf;
+  border-color: var(--m-signal-border);
+}
+
+.m-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--m-text-3);
+  flex-shrink: 0;
+}
+
+.m-dot.online {
+  background-color: var(--m-signal);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2);
+}
+
+/* Selects e campos */
+.m-select {
+  width: 100%;
+  min-height: 38px;
+  background-color: var(--m-surface-2);
+  color: var(--m-text-1);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-sm);
+  padding: 7px 10px;
+  font-family: var(--m-font-sans);
+  font-size: 0.84rem;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.m-select:hover {
+  border-color: var(--m-border-strong);
+}
+
+.m-select:focus {
+  border-color: var(--m-signal);
+}
+
+.hidden {
+  display: none !important;
+}

@@ -232,6 +232,10 @@ app.get('/tv', (_req, res) => {
   sendPageOrFallback(res, 'tv.html', 'Mirra — Receptor (Smart TV)');
 });
 
+app.get('/kit', (_req, res) => {
+  sendPageOrFallback(res, 'kit.html', 'Mirra — UI Kit & Identidade Visual');
+});
+
 app.use(express.static(PUBLIC_DIR));
 
 // Estado de dispositivos e sinalização WebRTC em memória

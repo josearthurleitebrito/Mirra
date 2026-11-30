@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0B1114"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#1E2B31" stroke-width="2"/>
+  <!-- Tela de fundo (Smart TV) -->
+  <rect x="18" y="14" width="34" height="23" rx="4" stroke="#14B8A6" stroke-width="2.6"/>
+  <!-- Tela frontal espelhada (PC) -->
+  <rect x="12" y="23" width="26" height="18" rx="3.5" fill="#0B1114" stroke="#F1F5F9" stroke-width="2.6"/>
+  <!-- Ondas de sinal / transmissão -->
+  <path d="M21 35a5 5 0 0 1 5-5" stroke="#14B8A6" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M18 35a8.5 8.5 0 0 1 8.5-8.5" stroke="#06B6D4" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="24.5" cy="35" r="1.6" fill="#14B8A6"/>
+  <!-- Base minimalista -->
+  <line x1="26" y1="47" x2="38" y2="47" stroke="#64748B" stroke-width="2.4" stroke-linecap="round"/>
+</svg>
