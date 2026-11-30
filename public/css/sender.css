@@ -670,9 +670,10 @@ body {
   flex: 1 1 auto;
 }
 
-#btnRemoteMuteTv {
+#btnRemoteMuteTv,
+#btnSwitchSource {
   min-height: 48px;
-  padding: 0 16px;
+  padding: 0 15px;
   flex-shrink: 0;
 }
 

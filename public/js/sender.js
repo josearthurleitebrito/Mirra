@@ -109,6 +109,7 @@
   // Controles de Transmissão e TV
   const btnStart = document.getElementById('btnStart');
   const btnStop = document.getElementById('btnStop');
+  const btnSwitchSource = document.getElementById('btnSwitchSource');
   const btnRemoteMuteTv = document.getElementById('btnRemoteMuteTv');
   const remoteMuteIcon = document.getElementById('remoteMuteIcon');
   const remoteMuteLabel = document.getElementById('remoteMuteLabel');
@@ -579,6 +580,9 @@
   function updateStreamingUi(isStreaming) {
     btnStart.classList.toggle('hidden', isStreaming);
     btnStop.classList.toggle('hidden', !isStreaming);
+    if (btnSwitchSource) {
+      btnSwitchSource.classList.toggle('hidden', !isStreaming);
+    }
     if (btnRemoteMuteTv) {
       btnRemoteMuteTv.classList.toggle('hidden', !isStreaming);
     }
@@ -1180,7 +1184,9 @@
         applyContentHintToVideoTrack();
         await lockTrackHighFramerate(videoTrack, preset);
         videoTrack.addEventListener('ended', () => {
-          stopStreaming(true);
+          if (localStream === stream) {
+            stopStreaming(true);
+          }
         });
       }
 
@@ -1208,6 +1214,74 @@
       } else {
         showError(`Não foi possível iniciar a captura de tela: ${err.message || err}`);
       }
+    }
+  }
+
+  /**
+   * Troca a tela/janela/aba capturada em tempo real usando RTCRtpSender.replaceTrack()
+   * sem desconectar a Smart TV nem derrubar o modo tela cheia.
+   */
+  async function switchCaptureSource() {
+    if (!localStream) {
+      return startStreaming();
+    }
+
+    showError('');
+    const preset = getActivePreset();
+    const wantAudio = audioToggleSelect.value !== 'off';
+
+    try {
+      const newStream = await requestDisplayStreamWithFallback(preset, wantAudio);
+      const previousStream = localStream;
+      localStream = newStream;
+
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      const newAudioTrack = newStream.getAudioTracks()[0] || null;
+
+      if (newVideoTrack) {
+        applyContentHintToVideoTrack();
+        await lockTrackHighFramerate(newVideoTrack, preset);
+        newVideoTrack.addEventListener('ended', () => {
+          if (localStream === newStream) {
+            stopStreaming(true);
+          }
+        });
+      }
+
+      for (const [tvId, pc] of peerConnections.entries()) {
+        const senders = pc.getSenders();
+        const videoSender = senders.find((s) => s.track && s.track.kind === 'video');
+        const audioSender = senders.find((s) => s.track && s.track.kind === 'audio');
+
+        if (videoSender && newVideoTrack && typeof videoSender.replaceTrack === 'function') {
+          await videoSender.replaceTrack(newVideoTrack);
+        }
+
+        if (audioSender && typeof audioSender.replaceTrack === 'function') {
+          await audioSender.replaceTrack(newAudioTrack);
+        } else if (!audioSender && newAudioTrack) {
+          pc.addTrack(newAudioTrack, newStream);
+          await createOfferForTv(tvId);
+          continue;
+        }
+
+        await tuneSenderBitrate(pc);
+      }
+
+      if (previousStream) {
+        for (const oldTrack of previousStream.getTracks()) {
+          oldTrack.stop();
+        }
+      }
+
+      updatePreviewMetadata();
+      updatePreviewVisibility();
+    } catch (err) {
+      // Se o usuário apenas cancelou a escolha de nova janela, mantém a transmissão atual intacta
+      if (err && err.name === 'NotAllowedError') {
+        return;
+      }
+      showError(`Não foi possível trocar a fonte de captura: ${err.message || err}`);
     }
   }
 
@@ -1260,6 +1334,9 @@
 
   btnStart.addEventListener('click', startStreaming);
   btnStop.addEventListener('click', () => stopStreaming(true));
+  if (btnSwitchSource) {
+    btnSwitchSource.addEventListener('click', switchCaptureSource);
+  }
   if (btnRemoteMuteTv) {
     btnRemoteMuteTv.addEventListener('click', () => {
       isRemoteTvMuted = !isRemoteTvMuted;
