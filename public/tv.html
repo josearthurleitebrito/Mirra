@@ -12,6 +12,11 @@
   <div class="stage" id="stage">
     <video id="tvVideo" autoplay muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback></video>
 
+    <!-- Camada Modo Áudio (Tela 100% preta p/ economizar OLED mantendo som) -->
+    <div class="blackout-layer hidden" id="blackoutLayer">
+      <span>Modo somente áudio ativo — toque ou pressione OK para restaurar imagem</span>
+    </div>
+
     <!-- Botão clean do Menu (some automaticamente após 3s de vídeo ativo) -->
     <button type="button" class="menu-trigger" id="btnToggleMenu" aria-label="Abrir menu">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -20,7 +25,7 @@
       <span>Menu</span>
     </button>
 
-    <!-- Feedback visual temporário de Mudo / Som no canto (2s) -->
+    <!-- Feedback visual temporário no canto (Mudo, Volume, Zoom, Pausa — 2s) -->
     <div class="mute-feedback-toast hidden" id="tvMuteFeedback" role="status" aria-live="polite">
       <span class="mute-feedback-icon" id="tvMuteFeedbackIcon" aria-hidden="true"></span>
       <span id="tvMuteFeedbackText">Som silenciado</span>
@@ -32,6 +37,30 @@
         <strong>Aba aberta no mesmo PC:</strong> manter esta tela visível no monitor capturado gera efeito de espelho infinito. Na Smart TV a imagem fica normal.
       </span>
       <button type="button" class="toast-dismiss" id="btnDismissMirrorToast">Dispensar</button>
+    </div>
+
+    <!-- Tela de PIN Opcional (exibida apenas quando ativada no PC) -->
+    <div class="overlay waiting-bg hidden" id="pinOverlay">
+      <div class="waiting-card pin-card">
+        <img src="/assets/icon.svg" alt="Mirra" class="tv-brand-icon" width="52" height="52" />
+        <h2 class="waiting-text">Digite o PIN exibido no PC</h2>
+        <p class="sub-status" id="pinStatusText">Sessão protegida na rede local</p>
+        <div class="pin-display" id="pinDigitsDisplay">_ _ _ _</div>
+        <div class="pin-pad" id="pinPad">
+          <button type="button" class="pin-key" data-digit="1">1</button>
+          <button type="button" class="pin-key" data-digit="2">2</button>
+          <button type="button" class="pin-key" data-digit="3">3</button>
+          <button type="button" class="pin-key" data-digit="4">4</button>
+          <button type="button" class="pin-key" data-digit="5">5</button>
+          <button type="button" class="pin-key" data-digit="6">6</button>
+          <button type="button" class="pin-key" data-digit="7">7</button>
+          <button type="button" class="pin-key" data-digit="8">8</button>
+          <button type="button" class="pin-key" data-digit="9">9</button>
+          <button type="button" class="pin-key pin-clear" data-action="clear">Limpar</button>
+          <button type="button" class="pin-key" data-digit="0">0</button>
+          <button type="button" class="pin-key pin-submit" data-action="submit">Entrar</button>
+        </div>
+      </div>
     </div>
 
     <!-- Tela de Espera Clean -->
@@ -107,6 +136,9 @@
           <button type="button" class="menu-action-btn" id="btnMenuReconnect">
             Reconectar Sinal
           </button>
+          <a href="/remote" class="menu-action-btn link-btn">
+            Abrir Modo Controle Remoto
+          </a>
           <a href="/sender" class="menu-action-btn link-btn" id="linkSwitchToSender">
             Painel do Emissor (PC)
           </a>

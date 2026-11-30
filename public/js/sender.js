@@ -106,12 +106,19 @@
   const bridgeConnector = document.getElementById('bridgeConnector');
   const connectorLabel = document.getElementById('connectorLabel');
 
-  // Controles de Transmissão
+  // Controles de Transmissão e TV
   const btnStart = document.getElementById('btnStart');
   const btnStop = document.getElementById('btnStop');
   const btnRemoteMuteTv = document.getElementById('btnRemoteMuteTv');
   const remoteMuteIcon = document.getElementById('remoteMuteIcon');
   const remoteMuteLabel = document.getElementById('remoteMuteLabel');
+  const tvQuickRemoteBar = document.getElementById('tvQuickRemoteBar');
+  const btnTvVolDown = document.getElementById('btnTvVolDown');
+  const btnTvVolUp = document.getElementById('btnTvVolUp');
+  const tvVolumeSlider = document.getElementById('tvVolumeSlider');
+  const tvVolumeLabel = document.getElementById('tvVolumeLabel');
+  const btnTvFitMode = document.getElementById('btnTvFitMode');
+  const btnTvPause = document.getElementById('btnTvPause');
   const qualitySelect = document.getElementById('qualitySelect');
   const codecSelect = document.getElementById('codecSelect');
   const audioToggleSelect = document.getElementById('audioToggleSelect');
@@ -130,12 +137,21 @@
   const streamDot = document.getElementById('streamDot');
   const streamStateBadge = document.getElementById('streamStateBadge');
 
-  // Rede & QR Code
+  // Rede, QR Code & Segurança PIN
+  const qrCardTitle = document.getElementById('qrCardTitle');
+  const qrCardSub = document.getElementById('qrCardSub');
+  const qrUrlLabel = document.getElementById('qrUrlLabel');
+  const qrStepsList = document.getElementById('qrStepsList');
+  const qrModeBtns = document.querySelectorAll('.qr-mode-btn[data-qr-mode]');
   const tvUrlText = document.getElementById('tvUrlText');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
   const qrCodeImg = document.getElementById('qrCodeImg');
   const qrLoading = document.getElementById('qrLoading');
   const interfaceSelect = document.getElementById('interfaceSelect');
+  const pinToggleSelect = document.getElementById('pinToggleSelect');
+  const pinActiveBox = document.getElementById('pinActiveBox');
+  const pinCodeValue = document.getElementById('pinCodeValue');
+  const btnRegeneratePin = document.getElementById('btnRegeneratePin');
 
   // Dispositivos & Diagnóstico
   const senderDetailsBox = document.getElementById('senderDetailsBox');
@@ -157,6 +173,10 @@
   let connectedReceivers = [];
   let sameMachineWarningDismissed = false;
   let isRemoteTvMuted = false;
+  let remoteTvVolume = 100;
+  let remoteTvFit = 'contain';
+  let remoteTvPaused = false;
+  let activeQrMode = 'tv';
   let statsInterval = null;
   const lastBytesByTv = new Map();
   const peerConnections = new Map();
@@ -171,12 +191,77 @@
     return QUALITY_PRESETS[qualitySelect.value] || QUALITY_PRESETS['1080p30_cinema'];
   }
 
+  const FIT_LABELS = {
+    contain: 'Tela: 16:9',
+    cover: 'Tela: 21:9 (Sem barras)',
+    fill: 'Tela: Esticar'
+  };
+
   function updateRemoteMuteButtonUi() {
     if (!btnRemoteMuteTv) return;
     btnRemoteMuteTv.classList.toggle('tv-is-muted', isRemoteTvMuted);
     remoteMuteIcon.innerHTML = isRemoteTvMuted ? SVG_UNMUTE_TV : SVG_MUTE_TV;
     remoteMuteLabel.textContent = isRemoteTvMuted ? 'Ativar Som na TV' : 'Mutar na TV';
+
+    if (tvVolumeSlider) tvVolumeSlider.value = String(remoteTvVolume);
+    if (tvVolumeLabel) tvVolumeLabel.textContent = `${remoteTvVolume}%`;
+    if (btnTvFitMode) btnTvFitMode.textContent = FIT_LABELS[remoteTvFit] || 'Tela: 16:9';
+    if (btnTvPause) {
+      btnTvPause.textContent = remoteTvPaused ? 'Retomar TV' : 'Pausar TV';
+      btnTvPause.classList.toggle('tv-is-muted', remoteTvPaused);
+    }
   }
+
+  function updateTvQuickBarVisibility() {
+    if (!tvQuickRemoteBar) return;
+    const shouldShow = Boolean(localStream) || connectedReceivers.length > 0;
+    tvQuickRemoteBar.classList.toggle('hidden', !shouldShow);
+  }
+
+  function renderQrCardByMode() {
+    qrModeBtns.forEach((btn) => {
+      const active = btn.dataset.qrMode === activeQrMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    if (!currentNetworkData) return;
+
+    if (activeQrMode === 'remote') {
+      qrCardTitle.textContent = 'Controle no Celular';
+      qrCardSub.textContent = 'Controle volume, pausa e zoom direto do sofá';
+      qrUrlLabel.textContent = 'Endereço do controle remoto';
+      tvUrlText.textContent = currentNetworkData.remoteUrl;
+      if (currentNetworkData.remoteQrCodeDataUrl) {
+        qrCodeImg.src = currentNetworkData.remoteQrCodeDataUrl;
+      }
+      qrStepsList.innerHTML = `
+        <li><span>01</span><div>Escaneie o QR Code com a câmera do celular.</div></li>
+        <li><span>02</span><div>Ajuste volume, mudo, pausa e corte 21:9 do sofá.</div></li>
+        <li><span>03</span><div>Altere a qualidade ou encerre a sessão à distância.</div></li>
+      `;
+    } else {
+      qrCardTitle.textContent = 'Conectar Smart TV';
+      qrCardSub.textContent = 'Acesso direto pelo navegador da TV';
+      qrUrlLabel.textContent = 'Endereço na mesma rede Wi-Fi';
+      tvUrlText.textContent = currentNetworkData.tvUrl;
+      if (currentNetworkData.qrCodeDataUrl) {
+        qrCodeImg.src = currentNetworkData.qrCodeDataUrl;
+      }
+      qrStepsList.innerHTML = `
+        <li><span>01</span><div>Abra o endereço acima no navegador da TV.</div></li>
+        <li><span>02</span><div>Clique em <strong>Iniciar Espelhamento</strong> neste PC.</div></li>
+        <li><span>03</span><div>Confirme com <strong>OK</strong> no controle da TV para áudio e tela cheia.</div></li>
+      `;
+    }
+  }
+
+  qrModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeQrMode = btn.dataset.qrMode || 'tv';
+      renderQrCardByMode();
+    });
+  });
 
   function syncPresetCardsUi(selectedKey) {
     presetCards.forEach((card) => {
@@ -340,10 +425,8 @@
       hostName = data.hostName || hostName;
       renderLocalDeviceIdentity();
 
-      tvUrlText.textContent = data.tvUrl;
-
+      renderQrCardByMode();
       if (data.qrCodeDataUrl) {
-        qrCodeImg.src = data.qrCodeDataUrl;
         qrCodeImg.classList.remove('hidden');
         qrLoading.classList.add('hidden');
       }
@@ -380,16 +463,19 @@
       receiversList.innerHTML =
         '<p class="empty-state">Nenhuma TV conectada ainda. Abra o link na sua Smart TV para ela aparecer aqui automaticamente.</p>';
       updateBridgeConnector();
+      updateTvQuickBarVisibility();
       return;
     }
 
     tvStatusDot.classList.add('connected');
     tvBridgeIcon.classList.add('connected');
     const primary = connectedReceivers[0];
-    if (typeof primary.tvMuted === 'boolean') {
-      isRemoteTvMuted = primary.tvMuted;
-      updateRemoteMuteButtonUi();
-    }
+    if (typeof primary.tvMuted === 'boolean') isRemoteTvMuted = primary.tvMuted;
+    if (typeof primary.volume === 'number') remoteTvVolume = primary.volume;
+    if (typeof primary.fitMode === 'string') remoteTvFit = primary.fitMode;
+    if (typeof primary.paused === 'boolean') remoteTvPaused = primary.paused;
+    updateRemoteMuteButtonUi();
+    updateTvQuickBarVisibility();
     const primaryName =
       primary.device && primary.device.deviceName
         ? `${primary.device.deviceName} • ${primary.device.browser || primary.device.osName}`
@@ -519,6 +605,7 @@
     }
 
     updateBridgeConnector();
+    updateTvQuickBarVisibility();
   }
 
   function applyContentHintToVideoTrack() {
@@ -883,9 +970,14 @@
         const resPart = sentW && sentH ? `${sentW}x${sentH}` : '';
 
         socket.emit('sender-update-stream-meta', {
+          presetKey: qualitySelect.value,
           qualityLabel: [resPart, computedFps ? `${computedFps}fps` : '', codecLabel, mbpsValue]
             .filter(Boolean)
             .join(' · '),
+          fps: fpsText,
+          bitrate: mbpsValue,
+          rtt: rttText,
+          codec: codecLabel,
           hasAudio: localStream.getAudioTracks().length > 0
         });
       } catch (_err) {}
@@ -1175,6 +1267,61 @@
       socket.emit('sender-toggle-tv-mute', { muted: isRemoteTvMuted });
     });
   }
+
+  if (btnTvVolDown) {
+    btnTvVolDown.addEventListener('click', () => {
+      remoteTvVolume = Math.max(0, remoteTvVolume - 10);
+      updateRemoteMuteButtonUi();
+      socket.emit('sender-control-tv', { command: 'set-volume', volume: remoteTvVolume });
+    });
+  }
+
+  if (btnTvVolUp) {
+    btnTvVolUp.addEventListener('click', () => {
+      remoteTvVolume = Math.min(100, remoteTvVolume + 10);
+      updateRemoteMuteButtonUi();
+      socket.emit('sender-control-tv', {
+        command: 'set-volume',
+        volume: remoteTvVolume,
+        unmuteOnVolumeUp: true
+      });
+    });
+  }
+
+  if (tvVolumeSlider) {
+    tvVolumeSlider.addEventListener('input', () => {
+      remoteTvVolume = Number(tvVolumeSlider.value);
+      if (tvVolumeLabel) tvVolumeLabel.textContent = `${remoteTvVolume}%`;
+      socket.emit('sender-control-tv', { command: 'set-volume', volume: remoteTvVolume });
+    });
+  }
+
+  if (btnTvFitMode) {
+    btnTvFitMode.addEventListener('click', () => {
+      socket.emit('sender-control-tv', { command: 'set-fit' });
+    });
+  }
+
+  if (btnTvPause) {
+    btnTvPause.addEventListener('click', () => {
+      remoteTvPaused = !remoteTvPaused;
+      updateRemoteMuteButtonUi();
+      socket.emit('sender-control-tv', { command: 'set-pause', paused: remoteTvPaused });
+    });
+  }
+
+  if (pinToggleSelect) {
+    pinToggleSelect.addEventListener('change', () => {
+      const enabled = pinToggleSelect.value === 'on';
+      socket.emit('sender-set-pin-config', { enabled });
+    });
+  }
+
+  if (btnRegeneratePin) {
+    btnRegeneratePin.addEventListener('click', () => {
+      socket.emit('sender-set-pin-config', { enabled: true, regenerate: true });
+    });
+  }
   qualitySelect.addEventListener('change', applySelectedQualityLive);
   previewToggleSelect.addEventListener('change', updatePreviewVisibility);
   codecSelect.addEventListener('change', () => {
@@ -1205,9 +1352,13 @@
     }
   });
 
-  btnCopyUrl.addEventListener('click', () =>
-    copyWithFeedback(btnCopyUrl, currentNetworkData && currentNetworkData.tvUrl)
-  );
+  btnCopyUrl.addEventListener('click', () => {
+    const urlToCopy =
+      activeQrMode === 'remote'
+        ? currentNetworkData && currentNetworkData.remoteUrl
+        : currentNetworkData && currentNetworkData.tvUrl;
+    copyWithFeedback(btnCopyUrl, urlToCopy);
+  });
   btnCopyFirewall.addEventListener('click', () =>
     copyWithFeedback(btnCopyFirewall, firewallCmd.textContent)
   );
@@ -1334,15 +1485,40 @@
     renderDiagnostics();
   });
 
-  socket.on('sender-registered', ({ hostName: serverHost }) => {
+  function syncPinUi(pinEnabled, pinCode) {
+    if (pinToggleSelect) pinToggleSelect.value = pinEnabled ? 'on' : 'off';
+    if (pinActiveBox) pinActiveBox.classList.toggle('hidden', !pinEnabled);
+    if (pinCodeValue && pinCode) pinCodeValue.textContent = pinCode;
+  }
+
+  socket.on('sender-registered', ({ hostName: serverHost, pinEnabled, pinCode }) => {
     if (serverHost) {
       hostName = serverHost;
       renderLocalDeviceIdentity();
     }
+    if (typeof pinEnabled === 'boolean') {
+      syncPinUi(pinEnabled, pinCode);
+    }
   });
 
-  socket.on('tv-status', ({ tvs }) => {
+  socket.on('tv-status', ({ tvs, pinEnabled, pinCode }) => {
     renderReceivers(tvs || []);
+    if (typeof pinEnabled === 'boolean') {
+      syncPinUi(pinEnabled, pinCode);
+    }
+  });
+
+  socket.on('remote-change-preset', ({ presetKey }) => {
+    if (presetKey && QUALITY_PRESETS[presetKey]) {
+      qualitySelect.value = presetKey;
+      applySelectedQualityLive();
+    }
+  });
+
+  socket.on('remote-stop-stream', () => {
+    if (localStream) {
+      stopStreaming(true);
+    }
   });
 
   socket.on('tv-list', ({ tvs }) => {

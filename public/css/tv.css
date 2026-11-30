@@ -47,6 +47,24 @@ body {
   object-fit: fill;
 }
 
+/* Camada Modo Somente Áudio (Painel Preto OLED) */
+.blackout-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background-color: #000000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 28px;
+  cursor: pointer;
+}
+
+.blackout-layer span {
+  font-size: 0.78rem;
+  color: rgba(148, 163, 184, 0.35);
+}
+
 /* Botão discreto do Menu */
 .menu-trigger {
   position: absolute;
@@ -77,7 +95,7 @@ body {
   outline: none;
 }
 
-/* Indicador discreto temporário de Mudo / Som (2s) */
+/* Indicador discreto temporário de Mudo / Volume / Proporção (2s) */
 .mute-feedback-toast {
   position: absolute;
   top: clamp(12px, 2vw, 22px);
@@ -93,6 +111,7 @@ body {
   gap: 9px;
   font-size: clamp(0.82rem, 1.1vw, 0.96rem);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
@@ -118,8 +137,8 @@ body {
   transform: translateX(-50%);
   z-index: 30;
   background-color: var(--m-surface-1);
-  border: 1px solid var(--m-signal-border);
-  border-left: 3px solid var(--m-signal);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-left: 3px solid var(--m-warn);
   color: var(--m-text-1);
   border-radius: var(--m-radius-md);
   padding: 10px 14px;
@@ -132,19 +151,19 @@ body {
 }
 
 .toast-dismiss {
-  background-color: var(--m-signal);
-  color: var(--m-signal-ink);
-  border: none;
+  background-color: var(--m-surface-3);
+  color: var(--m-text-1);
+  border: 1px solid var(--m-border-strong);
   border-radius: var(--m-radius-sm);
   padding: 6px 12px;
   font-family: var(--m-font-sans);
   font-size: 0.77rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
 }
 
-/* Tela de Espera Clean (#000000 puro ao fundo) */
+/* Tela de Espera e PIN (#000000 puro ao fundo) */
 .overlay {
   position: absolute;
   inset: 0;
@@ -156,6 +175,10 @@ body {
   background-color: rgba(0, 0, 0, 0.86);
   z-index: 10;
   overflow-y: auto;
+}
+
+#pinOverlay {
+  z-index: 45;
 }
 
 .overlay.waiting-bg {
@@ -175,6 +198,59 @@ body {
   width: clamp(48px, 5vw, 64px);
   height: clamp(48px, 5vw, 64px);
   display: block;
+}
+
+/* Teclado de PIN amigável a Controle Remoto */
+.pin-display {
+  font-family: var(--m-font-mono);
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  color: var(--m-signal);
+  background-color: var(--m-surface-1);
+  border: 1px solid var(--m-border-strong);
+  border-radius: var(--m-radius-md);
+  padding: 10px 24px;
+  min-width: 210px;
+}
+
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: min(88vw, 290px);
+}
+
+.pin-key {
+  background-color: var(--m-surface-2);
+  color: var(--m-text-1);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-sm);
+  min-height: 48px;
+  font-family: var(--m-font-sans);
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pin-key:hover,
+.pin-key:focus,
+.pin-key:focus-visible {
+  border-color: #ffffff;
+  background-color: var(--m-signal);
+  color: var(--m-signal-ink);
+  outline: none;
+}
+
+.pin-clear,
+.pin-submit {
+  font-size: 0.82rem;
+}
+
+.pin-submit {
+  background-color: var(--m-signal-soft);
+  border-color: var(--m-signal-border);
+  color: #2dd4bf;
 }
 
 .devices-badges {
@@ -215,7 +291,6 @@ body {
   letter-spacing: -0.02em;
 }
 
-/* Botão Central Clean p/ Controle Remoto */
 .activate-btn {
   background-color: var(--m-signal);
   color: var(--m-signal-ink);

@@ -7,12 +7,12 @@
     'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
   const FIT_MODES = [
-    { cls: '', label: 'Ajuste: Conter (16:9)' },
-    { cls: 'fit-cover', label: 'Ajuste: Preencher' },
-    { cls: 'fit-fill', label: 'Ajuste: Esticar' }
+    { key: 'contain', cls: '', label: 'Ajuste: Conter (16:9)' },
+    { key: 'cover', cls: 'fit-cover', label: 'Ajuste: Preencher (21:9)' },
+    { key: 'fill', cls: 'fit-fill', label: 'Ajuste: Esticar' }
   ];
 
-  const VOLUME_STEPS = [1.0, 0.75, 0.5, 0.25];
+  const VOLUME_STEPS = [100, 75, 50, 25];
 
   const myDevice = window.MirraDevice
     ? window.MirraDevice.detect()
@@ -34,6 +34,7 @@
 
   const stage = document.getElementById('stage');
   const tvVideo = document.getElementById('tvVideo');
+  const blackoutLayer = document.getElementById('blackoutLayer');
   const waitingOverlay = document.getElementById('waitingOverlay');
   const waitingText = document.getElementById('waitingText');
   const btnActivate = document.getElementById('btnActivate');
@@ -46,10 +47,11 @@
   const tvMuteFeedbackIcon = document.getElementById('tvMuteFeedbackIcon');
   const tvMuteFeedbackText = document.getElementById('tvMuteFeedbackText');
 
-  const ICON_SPEAKER_MUTED =
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-  const ICON_SPEAKER_ACTIVE =
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  // PIN Overlay
+  const pinOverlay = document.getElementById('pinOverlay');
+  const pinStatusText = document.getElementById('pinStatusText');
+  const pinDigitsDisplay = document.getElementById('pinDigitsDisplay');
+  const pinPad = document.getElementById('pinPad');
 
   // Menu da TV
   const btnToggleMenu = document.getElementById('btnToggleMenu');
@@ -64,6 +66,13 @@
   const btnMenuVolume = document.getElementById('btnMenuVolume');
   const btnMenuReconnect = document.getElementById('btnMenuReconnect');
 
+  const ICON_SPEAKER_MUTED =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  const ICON_SPEAKER_ACTIVE =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  const ICON_SCREEN =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/></svg>';
+
   let pc = null;
   let remoteStream = null;
   let pendingCandidates = [];
@@ -72,13 +81,35 @@
   let isStreamActive = false;
   let audioUnlockedByUser = false;
   let mirrorToastDismissed = false;
+  let wakeLockSentinel = null;
   let reconnectTimer = null;
   let idleTimer = null;
   let muteToastTimer = null;
   let fitIndex = 0;
-  let volumeIndex = 0;
+  let volumePercent = 100;
+  let isPaused = false;
+  let isBlackout = false;
+  let enteredPin = sessionStorage.getItem('mirra_pin') || '';
 
-  function showTemporaryMuteFeedback(isMuted) {
+  // Wake Lock p/ impedir a TV/celular de desligar a tela no meio de filmes longos
+  async function acquireWakeLock() {
+    if (!('wakeLock' in navigator) || !navigator.wakeLock) return;
+    try {
+      if (wakeLockSentinel) return;
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => {
+        wakeLockSentinel = null;
+      });
+    } catch (_err) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isStreamActive) {
+      acquireWakeLock();
+    }
+  });
+
+  function showHudToast(iconHtml, message, isWarning = false) {
     if (!tvMuteFeedback) return;
     if (muteToastTimer) {
       clearTimeout(muteToastTimer);
@@ -86,27 +117,62 @@
     }
 
     tvMuteFeedback.classList.remove('hidden', 'muted-state', 'unmuted-state');
-    tvMuteFeedback.classList.add(isMuted ? 'muted-state' : 'unmuted-state');
-    tvMuteFeedbackIcon.innerHTML = isMuted ? ICON_SPEAKER_MUTED : ICON_SPEAKER_ACTIVE;
-    tvMuteFeedbackText.textContent = isMuted ? 'Áudio silenciado' : 'Áudio ativado';
+    tvMuteFeedback.classList.add(isWarning ? 'muted-state' : 'unmuted-state');
+    tvMuteFeedbackIcon.innerHTML = iconHtml;
+    tvMuteFeedbackText.textContent = message;
 
     muteToastTimer = setTimeout(() => {
       tvMuteFeedback.classList.add('hidden');
     }, 2000);
   }
 
+  function showTemporaryMuteFeedback(isMuted) {
+    showHudToast(
+      isMuted ? ICON_SPEAKER_MUTED : ICON_SPEAKER_ACTIVE,
+      isMuted ? 'Áudio silenciado' : 'Áudio ativado',
+      isMuted
+    );
+  }
+
   function emitTvState() {
     socket.emit('tv-update-state', {
       audioReady: audioUnlockedByUser,
       tvMuted: Boolean(tvVideo.muted),
+      volume: volumePercent,
+      fitMode: FIT_MODES[fitIndex].key,
+      paused: isPaused,
+      blackout: isBlackout,
       device: myDevice
     });
   }
 
-  /**
-   * Configura teto limpo de banda (b=AS:16000) sem x-google-min-bitrate (que gerava rajadas UDP e artefatos)
-   * e habilita recepção estéreo Opus 256 kbps conforme RFC 7587.
-   */
+  function applyFitModeByKey(fitKey, announce = true) {
+    const idx = FIT_MODES.findIndex((m) => m.key === fitKey);
+    if (idx === -1) return;
+    fitIndex = idx;
+    tvVideo.classList.remove('fit-cover', 'fit-fill');
+    if (FIT_MODES[fitIndex].cls) {
+      tvVideo.classList.add(FIT_MODES[fitIndex].cls);
+    }
+    btnMenuFit.textContent = FIT_MODES[fitIndex].label;
+    if (announce) {
+      showHudToast(ICON_SCREEN, FIT_MODES[fitIndex].label, false);
+    }
+  }
+
+  function applyVolumePercent(nextPercent, announce = true) {
+    volumePercent = Math.max(0, Math.min(100, Math.round(nextPercent)));
+    tvVideo.volume = volumePercent / 100;
+    btnMenuVolume.textContent = `Volume: ${volumePercent}%`;
+    if (announce) {
+      showHudToast(
+        volumePercent === 0 ? ICON_SPEAKER_MUTED : ICON_SPEAKER_ACTIVE,
+        `Volume: ${volumePercent}%`,
+        volumePercent === 0
+      );
+    }
+  }
+
   function enhanceAnswerSdp(answerSdp) {
     if (!answerSdp) return answerSdp;
 
@@ -188,6 +254,41 @@
     localMirrorToast.classList.add('hidden');
   });
 
+  blackoutLayer.addEventListener('click', () => {
+    isBlackout = false;
+    blackoutLayer.classList.add('hidden');
+    emitTvState();
+    showHudToast(ICON_SCREEN, 'Imagem restaurada', false);
+  });
+
+  // Controle do PIN Pad
+  function renderPinMask() {
+    const padded = enteredPin.padEnd(4, '_').split('').join(' ');
+    pinDigitsDisplay.textContent = padded;
+  }
+
+  if (pinPad) {
+    pinPad.addEventListener('click', (event) => {
+      const btn = event.target.closest('button.pin-key');
+      if (!btn) return;
+
+      if (btn.dataset.digit !== undefined) {
+        if (enteredPin.length < 4) {
+          enteredPin += btn.dataset.digit;
+          renderPinMask();
+        }
+        if (enteredPin.length === 4) {
+          socket.emit('verify-pin', { pin: enteredPin, role: 'tv' });
+        }
+      } else if (btn.dataset.action === 'clear') {
+        enteredPin = '';
+        renderPinMask();
+      } else if (btn.dataset.action === 'submit' && enteredPin.length === 4) {
+        socket.emit('verify-pin', { pin: enteredPin, role: 'tv' });
+      }
+    });
+  }
+
   function renderDeviceIdentities() {
     const selfLabel = `${myDevice.deviceName} • ${myDevice.browser}`;
     tvSelfBadge.textContent = `Tela: ${selfLabel}`;
@@ -221,10 +322,12 @@
     }
 
     btnMenuMute.textContent = tvVideo.muted ? 'Ativar Som' : 'Silenciar Som';
+    btnMenuVolume.textContent = `Volume: ${volumePercent}%`;
   }
 
   function focusActivateButton() {
     if (
+      pinOverlay.classList.contains('hidden') &&
       tvMenuPanel.classList.contains('hidden') &&
       !btnActivate.classList.contains('hidden') &&
       !waitingOverlay.classList.contains('hidden')
@@ -296,6 +399,9 @@
 
       if (audioUnlockedByUser && !tvVideo.muted) {
         waitingOverlay.classList.add('hidden');
+      } else if (audioUnlockedByUser && tvVideo.muted) {
+        // Silenciado propositalmente pelo usuário/controle remoto: mantém vídeo limpo sem bloquear a tela!
+        waitingOverlay.classList.add('hidden');
       } else {
         waitingOverlay.classList.remove('hidden');
         waitingText.textContent = 'Transmissão ao vivo pronta!';
@@ -326,13 +432,14 @@
 
   async function tryPlayVideo() {
     if (!tvVideo.srcObject) return;
+    acquireWakeLock();
 
     if (audioUnlockedByUser) {
-      tvVideo.muted = false;
-      tvVideo.volume = VOLUME_STEPS[volumeIndex];
+      tvVideo.volume = volumePercent / 100;
       try {
         await tvVideo.play();
         updateOverlayUi();
+        emitTvState();
         return;
       } catch (_err) {
         audioUnlockedByUser = false;
@@ -344,11 +451,13 @@
       await tvVideo.play();
     } catch (_err) {}
     updateOverlayUi();
+    emitTvState();
   }
 
   async function unlockAudioAndFullscreen() {
     audioUnlockedByUser = true;
     requestTvFullscreen();
+    acquireWakeLock();
 
     try {
       const unlockAudio = new Audio(SILENT_WAV_DATA_URI);
@@ -357,7 +466,7 @@
     } catch (_err) {}
 
     tvVideo.muted = false;
-    tvVideo.volume = VOLUME_STEPS[volumeIndex];
+    tvVideo.volume = volumePercent / 100;
 
     if (tvVideo.srcObject) {
       await tvVideo.play().catch(() => {});
@@ -366,7 +475,6 @@
     }
 
     emitTvState();
-
     updateOverlayUi();
   }
 
@@ -407,6 +515,9 @@
     pendingCandidates = [];
     remoteStream = null;
     tvVideo.srcObject = null;
+    isPaused = false;
+    isBlackout = false;
+    blackoutLayer.classList.add('hidden');
 
     if (resetUi) {
       isStreamActive = false;
@@ -448,35 +559,33 @@
     socket.emit('register-tv', {
       device: myDevice,
       audioReady: audioUnlockedByUser,
-      tvMuted: Boolean(tvVideo.muted)
+      tvMuted: Boolean(tvVideo.muted),
+      volume: volumePercent,
+      fitMode: FIT_MODES[fitIndex].key,
+      pin: enteredPin
     });
     updateOverlayUi();
   });
 
-  socket.on('remote-set-mute', async ({ muted }) => {
-    const targetMuted = Boolean(muted);
-    if (targetMuted) {
-      tvVideo.muted = true;
-      showTemporaryMuteFeedback(true);
-    } else {
-      tvVideo.muted = false;
-      tvVideo.volume = VOLUME_STEPS[volumeIndex];
-      if (tvVideo.srcObject) {
-        try {
-          await tvVideo.play();
-          audioUnlockedByUser = true;
-          showTemporaryMuteFeedback(false);
-        } catch (_err) {
-          // Caso o navegador da TV ainda exija clique inicial no controle remoto
-          tvVideo.muted = true;
-          audioUnlockedByUser = false;
-        }
-      } else {
-        showTemporaryMuteFeedback(false);
-      }
+  socket.on('pin-required', () => {
+    enteredPin = '';
+    renderPinMask();
+    pinStatusText.textContent = 'Informe o código de 4 dígitos exibido na aba Sistema do PC';
+    pinOverlay.classList.remove('hidden');
+  });
+
+  socket.on('pin-invalid', () => {
+    enteredPin = '';
+    renderPinMask();
+    pinStatusText.textContent = 'PIN incorreto — tente novamente';
+  });
+
+  socket.on('pin-verified', () => {
+    if (enteredPin) {
+      sessionStorage.setItem('mirra_pin', enteredPin);
     }
+    pinOverlay.classList.add('hidden');
     updateOverlayUi();
-    emitTvState();
   });
 
   socket.on('disconnect', () => {
@@ -490,6 +599,7 @@
   });
 
   socket.on('tv-registered', ({ serverIp, isSenderStreaming, sender }) => {
+    pinOverlay.classList.add('hidden');
     if (serverIp) currentSenderIp = serverIp;
     if (sender) senderSummary = sender;
     if (!isSenderStreaming) isStreamActive = false;
@@ -501,8 +611,68 @@
     renderDeviceIdentities();
   });
 
+  socket.on('remote-set-mute', async ({ muted }) => {
+    const targetMuted = Boolean(muted);
+    if (targetMuted) {
+      tvVideo.muted = true;
+      showTemporaryMuteFeedback(true);
+    } else {
+      tvVideo.muted = false;
+      tvVideo.volume = volumePercent / 100;
+      if (tvVideo.srcObject) {
+        try {
+          await tvVideo.play();
+          audioUnlockedByUser = true;
+          showTemporaryMuteFeedback(false);
+        } catch (_err) {
+          tvVideo.muted = true;
+          audioUnlockedByUser = false;
+        }
+      } else {
+        showTemporaryMuteFeedback(false);
+      }
+    }
+    updateOverlayUi();
+    emitTvState();
+  });
+
+  socket.on('remote-control-tv', async (payload = {}) => {
+    const { action } = payload;
+
+    if (action === 'volume' && typeof payload.volume === 'number') {
+      applyVolumePercent(payload.volume, true);
+      if (payload.unmute && tvVideo.muted && audioUnlockedByUser) {
+        tvVideo.muted = false;
+      }
+      renderDeviceIdentities();
+      emitTvState();
+    } else if (action === 'fit' && payload.fitMode) {
+      applyFitModeByKey(payload.fitMode, true);
+      emitTvState();
+    } else if (action === 'pause') {
+      isPaused = Boolean(payload.paused);
+      if (tvVideo.srcObject) {
+        if (isPaused) {
+          tvVideo.pause();
+          showHudToast(ICON_SCREEN, 'Imagem pausada', true);
+        } else {
+          await tvVideo.play().catch(() => {});
+          showHudToast(ICON_SCREEN, 'Reprodução retomada', false);
+        }
+      }
+      emitTvState();
+    } else if (action === 'blackout') {
+      isBlackout = Boolean(payload.blackout);
+      blackoutLayer.classList.toggle('hidden', !isBlackout);
+      if (!isBlackout) {
+        showHudToast(ICON_SCREEN, 'Imagem ativa', false);
+      }
+      emitTvState();
+    }
+  });
+
   socket.on('stream-available', () => {
-    subStatus.textContent = 'Conectando imagem em 60 fps...';
+    subStatus.textContent = 'Sincronizando vídeo na rede local...';
   });
 
   socket.on('stream-stopped', () => {
@@ -604,7 +774,7 @@
     await addCandidateWithLanFallback(pc, candidate, peerIp || currentSenderIp);
   });
 
-  // Controles do Botão Central & Menu Retrátil
+  // Controles Locais
   btnActivate.addEventListener('click', unlockAudioAndFullscreen);
 
   btnToggleMenu.addEventListener('click', () => {
@@ -635,17 +805,15 @@
 
   btnMenuFit.addEventListener('click', () => {
     fitIndex = (fitIndex + 1) % FIT_MODES.length;
-    tvVideo.classList.remove('fit-cover', 'fit-fill');
-    if (FIT_MODES[fitIndex].cls) {
-      tvVideo.classList.add(FIT_MODES[fitIndex].cls);
-    }
-    btnMenuFit.textContent = FIT_MODES[fitIndex].label;
+    applyFitModeByKey(FIT_MODES[fitIndex].key, true);
+    emitTvState();
   });
 
   btnMenuVolume.addEventListener('click', () => {
-    volumeIndex = (volumeIndex + 1) % VOLUME_STEPS.length;
-    tvVideo.volume = VOLUME_STEPS[volumeIndex];
-    btnMenuVolume.textContent = `Volume: ${Math.round(VOLUME_STEPS[volumeIndex] * 100)}%`;
+    const idx = VOLUME_STEPS.indexOf(volumePercent);
+    const next = VOLUME_STEPS[(idx + 1) % VOLUME_STEPS.length];
+    applyVolumePercent(next, true);
+    emitTvState();
   });
 
   btnMenuReconnect.addEventListener('click', () => {
@@ -654,13 +822,35 @@
     }
     socket.emit('register-tv', {
       device: myDevice,
-      audioReady: audioUnlockedByUser
+      audioReady: audioUnlockedByUser,
+      tvMuted: Boolean(tvVideo.muted),
+      volume: volumePercent,
+      fitMode: FIT_MODES[fitIndex].key,
+      pin: enteredPin
     });
     socket.emit('tv-request-stream');
     closeMenu();
   });
 
   window.addEventListener('keydown', (event) => {
+    if (!pinOverlay.classList.contains('hidden') && /^[0-9]$/.test(event.key)) {
+      if (enteredPin.length < 4) {
+        enteredPin += event.key;
+        renderPinMask();
+        if (enteredPin.length === 4) {
+          socket.emit('verify-pin', { pin: enteredPin, role: 'tv' });
+        }
+      }
+      return;
+    }
+
+    if (isBlackout && (event.key === 'Enter' || event.key === 'Escape')) {
+      isBlackout = false;
+      blackoutLayer.classList.add('hidden');
+      emitTvState();
+      return;
+    }
+
     if (event.key === 'Escape' && !tvMenuPanel.classList.contains('hidden')) {
       event.preventDefault();
       closeMenu();
@@ -669,6 +859,7 @@
 
     if (
       event.key === 'Enter' &&
+      pinOverlay.classList.contains('hidden') &&
       tvMenuPanel.classList.contains('hidden') &&
       !waitingOverlay.classList.contains('hidden') &&
       !btnActivate.classList.contains('hidden') &&
@@ -686,7 +877,8 @@
       if (
         isStreamActive &&
         waitingOverlay.classList.contains('hidden') &&
-        tvMenuPanel.classList.contains('hidden')
+        tvMenuPanel.classList.contains('hidden') &&
+        pinOverlay.classList.contains('hidden')
       ) {
         stage.classList.add('idle-playback');
       }

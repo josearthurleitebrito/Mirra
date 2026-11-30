@@ -215,6 +215,26 @@
               </button>
             </div>
 
+            <!-- Controle Direto da Smart TV pelo PC -->
+            <div class="tv-remote-strip hidden" id="tvQuickRemoteBar" aria-label="Controle remoto da TV pelo PC">
+              <div class="tv-vol-control">
+                <span class="remote-strip-label">Volume TV</span>
+                <button type="button" class="m-btn m-btn-secondary m-btn-sm vol-step-btn" id="btnTvVolDown" aria-label="Diminuir volume da TV">&minus;</button>
+                <input type="range" id="tvVolumeSlider" min="0" max="100" step="5" value="100" aria-label="Volume da TV" />
+                <button type="button" class="m-btn m-btn-secondary m-btn-sm vol-step-btn" id="btnTvVolUp" aria-label="Aumentar volume da TV">+</button>
+                <strong class="vol-readout" id="tvVolumeLabel">100%</strong>
+              </div>
+
+              <div class="tv-extra-controls">
+                <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnTvFitMode" title="Cortar barras pretas de filmes ultrawide ou ajustar tela">
+                  Tela: 16:9
+                </button>
+                <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnTvPause" title="Congelar/retomar imagem na TV">
+                  Pausar TV
+                </button>
+              </div>
+            </div>
+
             <!-- Parâmetros Técnicos Discretos -->
             <details class="advanced-drawer">
               <summary>
@@ -260,31 +280,35 @@
             </details>
           </div>
 
-          <!-- Painel de Conexão da Smart TV -->
+          <!-- Painel de Conexão: Smart TV + Controle no Celular -->
           <aside class="panel tv-panel">
-            <div class="panel-head">
+            <div class="panel-head qr-panel-head">
               <div>
-                <h2>Conectar Smart TV</h2>
-                <p class="panel-sub">Acesso direto pelo navegador da TV</p>
+                <h2 id="qrCardTitle">Conectar Smart TV</h2>
+                <p class="panel-sub" id="qrCardSub">Acesso direto pelo navegador da TV</p>
+              </div>
+              <div class="qr-mode-switch" role="tablist" aria-label="Modo de QR Code">
+                <button type="button" class="qr-mode-btn active" data-qr-mode="tv" role="tab" aria-selected="true">TV</button>
+                <button type="button" class="qr-mode-btn" data-qr-mode="remote" role="tab" aria-selected="false">Celular</button>
               </div>
             </div>
 
             <div class="qr-stage">
               <div class="qr-wrapper">
-                <img id="qrCodeImg" alt="QR Code da Smart TV" class="hidden" />
+                <img id="qrCodeImg" alt="QR Code de acesso rápido" class="hidden" />
                 <div id="qrLoading" class="qr-loading">Gerando...</div>
               </div>
             </div>
 
             <div class="field">
-              <label>Endereço na mesma rede Wi-Fi</label>
+              <label id="qrUrlLabel">Endereço na mesma rede Wi-Fi</label>
               <div class="url-box">
                 <code id="tvUrlText">Carregando...</code>
                 <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
               </div>
             </div>
 
-            <ol class="clean-steps">
+            <ol class="clean-steps" id="qrStepsList">
               <li><span>01</span><div>Abra o endereço acima no navegador da TV.</div></li>
               <li><span>02</span><div>Clique em <strong>Iniciar Espelhamento</strong> neste PC.</div></li>
               <li><span>03</span><div>Confirme com <strong>OK</strong> no controle da TV para áudio e tela cheia.</div></li>
@@ -350,17 +374,54 @@
 
           <div class="panel">
             <div class="panel-head">
-              <h2>Regra de Firewall (Porta TCP 3000)</h2>
+              <h2>Segurança, DRM &amp; Firewall</h2>
             </div>
-            <p class="panel-sub" style="margin-bottom: 12px;">
-              Caso a Smart TV não alcance o endereço local, execute no PowerShell como Administrador:
-            </p>
-            <div class="code-block">
-              <code id="firewallCmd">New-NetFirewallRule -DisplayName "Mirra - Porta 3000 (LAN)" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow -Profile Private,Domain</code>
+
+            <!-- PIN Opcional p/ Redes Compartilhadas -->
+            <div class="pin-config-box">
+              <div class="pin-config-row">
+                <div>
+                  <strong>PIN de Acesso na Rede</strong>
+                  <small>Opcional para redes compartilhadas (em casa deixe desativado)</small>
+                </div>
+                <select id="pinToggleSelect" class="m-select pin-select">
+                  <option value="off" selected>Desativado (Direto)</option>
+                  <option value="on">Exigir PIN (4 dígitos)</option>
+                </select>
+              </div>
+
+              <div class="pin-active-banner hidden" id="pinActiveBox">
+                <div>
+                  <span class="node-label">PIN Atual da Sessão</span>
+                  <strong class="pin-code-readout" id="pinCodeValue">----</strong>
+                </div>
+                <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnRegeneratePin">
+                  Novo PIN
+                </button>
+              </div>
             </div>
-            <button type="button" class="m-btn m-btn-secondary m-btn-sm full-mobile-btn" id="btnCopyFirewall">
-              Copiar regra PowerShell
-            </button>
+
+            <!-- Dica Prática contra Tela Preta de DRM -->
+            <div class="drm-tip-box">
+              <strong>Tela preta em filmes (Netflix, Prime Video, Disney+)?</strong>
+              <p>
+                Navegadores bloqueiam captura de vídeo com DRM quando a GPU está ativa. No navegador onde o filme estiver aberto, acesse
+                <code>Configurações &rarr; Sistema</code> e desative <strong>Usar aceleração gráfica quando disponível</strong>.
+              </p>
+            </div>
+
+            <div class="firewall-subbox">
+              <strong class="subbox-title">Regra de Firewall (Porta TCP 3000)</strong>
+              <p class="panel-sub" style="margin-bottom: 10px;">
+                Caso a Smart TV não alcance o endereço local, execute no PowerShell como Administrador:
+              </p>
+              <div class="code-block">
+                <code id="firewallCmd">New-NetFirewallRule -DisplayName "Mirra - Porta 3000 (LAN)" -Direction Inbound -LocalPort 3000 -Protocol TCP -Action Allow -Profile Private,Domain</code>
+              </div>
+              <button type="button" class="m-btn m-btn-secondary m-btn-sm full-mobile-btn" id="btnCopyFirewall">
+                Copiar regra PowerShell
+              </button>
+            </div>
           </div>
         </div>
       </section>

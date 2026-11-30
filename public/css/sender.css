@@ -687,6 +687,99 @@ body {
   align-items: center;
 }
 
+/* Barra de Controle Direto da TV no PC */
+.tv-remote-strip {
+  background-color: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-md);
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tv-vol-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.remote-strip-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--m-text-2);
+  white-space: nowrap;
+}
+
+.vol-step-btn {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+#tvVolumeSlider {
+  flex: 1 1 80px;
+  min-width: 65px;
+  accent-color: var(--m-signal);
+  cursor: pointer;
+}
+
+.vol-readout {
+  font-family: var(--m-font-mono);
+  font-size: 0.77rem;
+  color: var(--m-text-1);
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-extra-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Chaveador Smart TV / Celular no card lateral */
+.qr-panel-head {
+  align-items: center;
+}
+
+.qr-mode-switch {
+  display: inline-flex;
+  background-color: var(--m-bg);
+  border: 1px solid var(--m-border);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.qr-mode-btn {
+  background: transparent;
+  color: var(--m-text-2);
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-family: var(--m-font-sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qr-mode-btn.active {
+  background-color: var(--m-surface-3);
+  color: var(--m-signal);
+}
+
 /* Gaveta discreta de parâmetros */
 .advanced-drawer {
   border-top: 1px solid var(--m-border);
@@ -1002,6 +1095,91 @@ body {
 .kit-link-row small {
   color: var(--m-text-2);
   font-size: 0.75rem;
+}
+
+/* Segurança por PIN, DRM e Firewall na aba Sistema */
+.pin-config-box {
+  background-color: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-md);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pin-config-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pin-config-row strong {
+  display: block;
+  font-size: 0.84rem;
+}
+
+.pin-config-row small {
+  color: var(--m-text-2);
+  font-size: 0.75rem;
+}
+
+.pin-select {
+  width: auto;
+  min-width: 175px;
+}
+
+.pin-active-banner {
+  background-color: var(--m-bg);
+  border: 1px solid var(--m-signal-border);
+  border-radius: var(--m-radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pin-code-readout {
+  display: block;
+  font-family: var(--m-font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.22em;
+  color: var(--m-signal);
+}
+
+.drm-tip-box {
+  background-color: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-left: 3px solid var(--m-signal);
+  border-radius: var(--m-radius-md);
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  font-size: 0.8rem;
+}
+
+.drm-tip-box strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.83rem;
+}
+
+.drm-tip-box p {
+  color: var(--m-text-2);
+}
+
+.firewall-subbox {
+  border-top: 1px solid var(--m-border);
+  padding-top: 14px;
+}
+
+.subbox-title {
+  display: block;
+  font-size: 0.86rem;
+  margin-bottom: 4px;
 }
 
 .diag-list {

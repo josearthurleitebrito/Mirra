@@ -3,6 +3,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { execFile } = require('child_process');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
@@ -99,10 +100,19 @@ function extractClientIPv4(rawAddress) {
   return null;
 }
 
-function isTvOrMobileUserAgent(ua = '') {
-  return /Tizen|SMART-TV|SmartTV|Web0S|webOS|NetCast|BRAVIA|VIDAA|Hisense|Roku|HbbTV|AFT|Android TV|GoogleTV|CrKey|iPhone|iPad|Android/i.test(
+function isSmartTvUserAgent(ua = '') {
+  return /Tizen|SMART-TV|SmartTV|Web0S|webOS|NetCast|BRAVIA|VIDAA|Hisense|Roku|HbbTV|AFT|Android TV|GoogleTV|CrKey|PhilipsTV|Viera|WhaleTV/i.test(
     ua
   );
+}
+
+function isMobilePhoneUserAgent(ua = '') {
+  if (isSmartTvUserAgent(ua)) return false;
+  return /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua);
+}
+
+function generateFourDigitPin() {
+  return String(crypto.randomInt(1000, 10000));
 }
 
 app.get('/favicon.ico', (_req, res) => {
@@ -121,8 +131,9 @@ app.get('/api/info', async (req, res) => {
     const senderUrl = `http://localhost:${PORT}/sender`;
     const tvShortUrl = `http://${requestedIp}:${PORT}`;
     const tvUrl = `http://${requestedIp}:${PORT}/tv`;
+    const remoteUrl = `http://${requestedIp}:${PORT}/remote`;
 
-    const qrCodeDataUrl = await QRCode.toDataURL(tvUrl, {
+    const qrOpts = {
       width: 232,
       margin: 1,
       errorCorrectionLevel: 'M',
@@ -130,7 +141,12 @@ app.get('/api/info', async (req, res) => {
         dark: '#090D10',
         light: '#E4E4E7'
       }
-    });
+    };
+
+    const [qrCodeDataUrl, remoteQrCodeDataUrl] = await Promise.all([
+      QRCode.toDataURL(tvUrl, qrOpts),
+      QRCode.toDataURL(remoteUrl, qrOpts)
+    ]);
 
     res.json({
       hostName: HOST_NAME,
@@ -139,8 +155,10 @@ app.get('/api/info', async (req, res) => {
       senderUrl,
       tvShortUrl,
       tvUrl,
+      remoteUrl,
       interfaces: interfaces.map(({ name, ip, isVirtual }) => ({ name, ip, isVirtual })),
-      qrCodeDataUrl
+      qrCodeDataUrl,
+      remoteQrCodeDataUrl
     });
   } catch (_error) {
     res.status(500).json({ error: 'Falha ao gerar informações de rede e QR Code.' });
@@ -149,8 +167,7 @@ app.get('/api/info', async (req, res) => {
 
 /**
  * Abre http://localhost:PORT/sender no navegador padrão do sistema operacional.
- * Permitido exclusivamente para chamadas originadas na própria máquina local (PC Host),
- * útil quando o usuário abre o painel por engano em um WebView interno de IDE.
+ * Permitido exclusivamente para chamadas originadas na própria máquina local (PC Host).
  */
 app.post('/api/open-external-browser', (req, res) => {
   if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
@@ -185,23 +202,27 @@ function sendPageOrFallback(res, filename, title) {
 
 /**
  * Rota raiz inteligente:
- * - Se acessada de outro dispositivo na Wi-Fi (Smart TV, celular, tablet) -> abre automaticamente o Modo TV.
- * - Se acessada do próprio PC usando o IP da rede (ex: 192.168.x.x) -> redireciona para localhost para liberar getDisplayMedia.
- * - Se acessada do próprio PC em localhost -> abre o Painel Emissor Completo.
+ * - Celular na rede -> abre /remote (Controle Remoto de sofá, com atalho p/ /tv se quiser assistir no celular)
+ * - Smart TV ou outro receptor na LAN -> redireciona p/ /tv
+ * - Próprio PC local -> abre /sender (garantindo localhost p/ getDisplayMedia)
  */
 app.get('/', (req, res) => {
   const mode = String(req.query.mode || '').toLowerCase();
-  if (mode === 'tv') {
-    return sendPageOrFallback(res, 'tv.html', 'Mirra — Receptor (Smart TV)');
-  }
-  if (mode === 'sender') {
-    return sendPageOrFallback(res, 'sender.html', 'Mirra — Emissor (PC)');
-  }
+  if (mode === 'tv') return res.redirect('/tv');
+  if (mode === 'remote') return res.redirect('/remote');
+  if (mode === 'sender') return sendPageOrFallback(res, 'sender.html', 'Mirra — Emissor (PC)');
 
   const fromHostPc = isRequestFromThisMachine(req.socket.remoteAddress);
   const ua = req.headers['user-agent'] || '';
 
-  if (!fromHostPc || isTvOrMobileUserAgent(ua)) {
+  if (!fromHostPc) {
+    if (isMobilePhoneUserAgent(ua)) {
+      return res.redirect('/remote');
+    }
+    return res.redirect('/tv');
+  }
+
+  if (isSmartTvUserAgent(ua)) {
     return res.redirect('/tv');
   }
 
@@ -232,56 +253,162 @@ app.get('/tv', (_req, res) => {
   sendPageOrFallback(res, 'tv.html', 'Mirra — Receptor (Smart TV)');
 });
 
+app.get('/remote', (_req, res) => {
+  sendPageOrFallback(res, 'remote.html', 'Mirra — Controle Remoto');
+});
+
 app.get('/kit', (_req, res) => {
   sendPageOrFallback(res, 'kit.html', 'Mirra — UI Kit & Identidade Visual');
 });
 
 app.use(express.static(PUBLIC_DIR));
 
-// Estado de dispositivos e sinalização WebRTC em memória
+// Estado em memória de dispositivos, controle remoto, segurança por PIN e sinalização WebRTC
 let senderSocketId = null;
 let senderDeviceInfo = null;
 let isSenderStreaming = false;
-let streamMeta = null; // { qualityLabel, hasAudio }
-const tvClients = new Map(); // socketId -> { id, ip, isLocal, device, audioReady, connectedAt }
+let activePresetKey = '1080p30_cinema';
+let streamMeta = null; // { qualityLabel, fps, bitrate, rtt, codec, hasAudio }
 
-function getPublicSenderSummary() {
-  if (!senderSocketId) {
+let securityPinEnabled = false;
+let securityPinCode = generateFourDigitPin();
+
+const tvClients = new Map(); // socketId -> { id, ip, rawIp, isLocal, device, authorized, audioReady, tvMuted, volume, fitMode, paused, blackout, connectedAt }
+const remoteClients = new Map(); // socketId -> { id, ip, device, authorized }
+
+function getAuthorizedTvs() {
+  return Array.from(tvClients.values()).filter((tv) => !securityPinEnabled || tv.authorized);
+}
+
+function getPrimaryTvPlaybackState() {
+  const list = getAuthorizedTvs();
+  if (list.length === 0) {
     return {
-      connected: false,
-      hostName: HOST_NAME,
-      ip: getLocalIPv4(),
-      isStreaming: false,
-      streamMeta: null,
-      device: null
+      connectedCount: 0,
+      tvMuted: true,
+      volume: 100,
+      fitMode: 'contain',
+      paused: false,
+      blackout: false
     };
   }
-
+  const p = list[0];
   return {
-    connected: true,
+    connectedCount: list.length,
+    tvMuted: Boolean(p.tvMuted),
+    volume: typeof p.volume === 'number' ? p.volume : 100,
+    fitMode: p.fitMode || 'contain',
+    paused: Boolean(p.paused),
+    blackout: Boolean(p.blackout)
+  };
+}
+
+function getPublicSenderSummary() {
+  return {
+    connected: Boolean(senderSocketId),
     hostName: HOST_NAME,
     ip: getLocalIPv4(),
     isStreaming: isSenderStreaming,
-    streamMeta,
-    device: senderDeviceInfo
+    activePresetKey,
+    streamMeta: isSenderStreaming ? streamMeta : null,
+    device: senderSocketId ? senderDeviceInfo : null,
+    tvPlayback: getPrimaryTvPlaybackState()
   };
 }
 
 function broadcastDevicesState() {
-  const tvsArray = Array.from(tvClients.values());
+  const allTvs = Array.from(tvClients.values());
+  const authorizedTvs = getAuthorizedTvs();
   const senderSummary = getPublicSenderSummary();
 
   if (senderSocketId) {
     io.to(senderSocketId).emit('tv-status', {
-      count: tvsArray.length,
-      tvs: tvsArray,
-      sender: senderSummary
+      count: authorizedTvs.length,
+      totalCount: allTvs.length,
+      tvs: allTvs,
+      remotesCount: remoteClients.size,
+      sender: senderSummary,
+      pinEnabled: securityPinEnabled,
+      pinCode: securityPinCode
     });
   }
 
-  for (const tvId of tvClients.keys()) {
-    io.to(tvId).emit('sender-info', senderSummary);
+  for (const [tvId, tv] of tvClients.entries()) {
+    if (!securityPinEnabled || tv.authorized) {
+      io.to(tvId).emit('sender-info', senderSummary);
+    }
   }
+
+  for (const [remId, rem] of remoteClients.entries()) {
+    if (!securityPinEnabled || rem.authorized) {
+      io.to(remId).emit('remote-state', {
+        sender: senderSummary,
+        tvs: authorizedTvs.map((t) => ({
+          id: t.id,
+          ip: t.ip,
+          device: t.device,
+          tvMuted: t.tvMuted,
+          volume: t.volume,
+          fitMode: t.fitMode,
+          paused: t.paused,
+          blackout: t.blackout
+        }))
+      });
+    }
+  }
+}
+
+function applyCommandToTvs(command, payload = {}) {
+  for (const [tvId, info] of tvClients.entries()) {
+    if (securityPinEnabled && !info.authorized) continue;
+
+    if (command === 'set-mute') {
+      const nextMuted =
+        typeof payload.muted === 'boolean' ? payload.muted : !Boolean(info.tvMuted);
+      info.tvMuted = nextMuted;
+      io.to(tvId).emit('remote-set-mute', { muted: nextMuted });
+    } else if (command === 'set-volume') {
+      let nextVol = Number(payload.volume);
+      if (Number.isNaN(nextVol)) {
+        const delta = Number(payload.delta) || 0;
+        nextVol = (typeof info.volume === 'number' ? info.volume : 100) + delta;
+      }
+      nextVol = Math.max(0, Math.min(100, Math.round(nextVol)));
+      info.volume = nextVol;
+      if (nextVol > 0 && info.tvMuted && payload.unmuteOnVolumeUp) {
+        info.tvMuted = false;
+      }
+      io.to(tvId).emit('remote-control-tv', {
+        action: 'volume',
+        volume: nextVol,
+        unmute: Boolean(payload.unmuteOnVolumeUp && nextVol > 0)
+      });
+    } else if (command === 'set-fit') {
+      const modes = ['contain', 'cover', 'fill'];
+      const nextFit = modes.includes(payload.fitMode)
+        ? payload.fitMode
+        : modes[(modes.indexOf(info.fitMode || 'contain') + 1) % modes.length];
+      info.fitMode = nextFit;
+      io.to(tvId).emit('remote-control-tv', { action: 'fit', fitMode: nextFit });
+    } else if (command === 'set-pause') {
+      const nextPaused =
+        typeof payload.paused === 'boolean' ? payload.paused : !Boolean(info.paused);
+      info.paused = nextPaused;
+      io.to(tvId).emit('remote-control-tv', { action: 'pause', paused: nextPaused });
+    } else if (command === 'set-blackout') {
+      const nextBlackout =
+        typeof payload.blackout === 'boolean' ? payload.blackout : !Boolean(info.blackout);
+      info.blackout = nextBlackout;
+      io.to(tvId).emit('remote-control-tv', { action: 'blackout', blackout: nextBlackout });
+    } else if (command === 'reconnect') {
+      if (senderSocketId && isSenderStreaming) {
+        io.to(senderSocketId).emit('tv-joined', info);
+      }
+    }
+
+    tvClients.set(tvId, info);
+  }
+  broadcastDevicesState();
 }
 
 io.on('connection', (socket) => {
@@ -289,14 +416,59 @@ io.on('connection', (socket) => {
   const clientIp = extractClientIPv4(rawAddr);
   const isLocalClient = isRequestFromThisMachine(rawAddr);
 
+  // --- EMISSOR (PC) ---
   socket.on('register-sender', (payload = {}) => {
     senderSocketId = socket.id;
     senderDeviceInfo = payload.device || null;
+    if (payload.presetKey) activePresetKey = payload.presetKey;
 
     socket.emit('sender-registered', {
       hostName: HOST_NAME,
-      localIp: getLocalIPv4()
+      localIp: getLocalIPv4(),
+      pinEnabled: securityPinEnabled,
+      pinCode: securityPinCode
     });
+
+    broadcastDevicesState();
+  });
+
+  socket.on('sender-set-pin-config', (payload = {}) => {
+    if (socket.id !== senderSocketId && !isLocalClient) return;
+    if (typeof payload.enabled === 'boolean') {
+      securityPinEnabled = payload.enabled;
+    }
+    if (payload.regenerate) {
+      securityPinCode = generateFourDigitPin();
+    }
+
+    if (securityPinEnabled) {
+      // Exige validação de clientes externos ainda não autenticados
+      for (const [tvId, tv] of tvClients.entries()) {
+        if (!tv.isLocal && !tv.authorized) {
+          io.to(tvId).emit('pin-required');
+        }
+      }
+      for (const [remId, rem] of remoteClients.entries()) {
+        if (!rem.isLocal && !rem.authorized) {
+          io.to(remId).emit('pin-required');
+        }
+      }
+    } else {
+      // Se desativou o PIN, libera imediatamente TVs e controles em espera
+      for (const [tvId, tv] of tvClients.entries()) {
+        tv.authorized = true;
+        tvClients.set(tvId, tv);
+        io.to(tvId).emit('pin-verified');
+        if (senderSocketId && isSenderStreaming) {
+          io.to(senderSocketId).emit('tv-joined', tv);
+        }
+      }
+      for (const [remId, rem] of remoteClients.entries()) {
+        rem.authorized = true;
+        remoteClients.set(remId, rem);
+        io.to(remId).emit('pin-verified');
+      }
+    }
 
     broadcastDevicesState();
   });
@@ -304,17 +476,21 @@ io.on('connection', (socket) => {
   socket.on('sender-start-stream', (meta = {}) => {
     senderSocketId = socket.id;
     isSenderStreaming = true;
+    if (meta.presetKey) activePresetKey = meta.presetKey;
     streamMeta = {
       qualityLabel: meta.qualityLabel || '1080p',
+      fps: meta.fps || null,
+      bitrate: meta.bitrate || null,
+      rtt: meta.rtt || null,
+      codec: meta.codec || null,
       hasAudio: Boolean(meta.hasAudio)
     };
 
-    socket.emit('tv-list', {
-      tvs: Array.from(tvClients.values())
-    });
+    const authorizedTvs = getAuthorizedTvs();
+    socket.emit('tv-list', { tvs: authorizedTvs });
 
-    for (const tvId of tvClients.keys()) {
-      io.to(tvId).emit('stream-available', streamMeta);
+    for (const tv of authorizedTvs) {
+      io.to(tv.id).emit('stream-available', streamMeta);
     }
 
     broadcastDevicesState();
@@ -322,9 +498,17 @@ io.on('connection', (socket) => {
 
   socket.on('sender-update-stream-meta', (meta = {}) => {
     if (socket.id !== senderSocketId) return;
+    if (meta.presetKey) activePresetKey = meta.presetKey;
     streamMeta = {
       qualityLabel: meta.qualityLabel || (streamMeta && streamMeta.qualityLabel) || '1080p',
-      hasAudio: typeof meta.hasAudio === 'boolean' ? meta.hasAudio : Boolean(streamMeta && streamMeta.hasAudio)
+      fps: meta.fps ?? (streamMeta && streamMeta.fps) ?? null,
+      bitrate: meta.bitrate ?? (streamMeta && streamMeta.bitrate) ?? null,
+      rtt: meta.rtt ?? (streamMeta && streamMeta.rtt) ?? null,
+      codec: meta.codec ?? (streamMeta && streamMeta.codec) ?? null,
+      hasAudio:
+        typeof meta.hasAudio === 'boolean'
+          ? meta.hasAudio
+          : Boolean(streamMeta && streamMeta.hasAudio)
     };
     broadcastDevicesState();
   });
@@ -351,35 +535,53 @@ io.on('connection', (socket) => {
 
   socket.on('sender-refresh-tv', ({ tvId } = {}) => {
     if (socket.id !== senderSocketId || !tvId) return;
-    if (isSenderStreaming && tvClients.has(tvId)) {
-      socket.emit('tv-joined', tvClients.get(tvId));
+    const tv = tvClients.get(tvId);
+    if (isSenderStreaming && tv && (!securityPinEnabled || tv.authorized)) {
+      socket.emit('tv-joined', tv);
     }
   });
 
   socket.on('sender-toggle-tv-mute', (payload = {}) => {
     if (socket.id !== senderSocketId) return;
-    for (const [tvId, info] of tvClients.entries()) {
-      const nextMuted =
-        typeof payload.muted === 'boolean' ? payload.muted : !Boolean(info.tvMuted);
-      info.tvMuted = nextMuted;
-      tvClients.set(tvId, info);
-      io.to(tvId).emit('remote-set-mute', { muted: nextMuted });
-    }
-    broadcastDevicesState();
+    applyCommandToTvs('set-mute', payload);
   });
 
+  socket.on('sender-control-tv', (payload = {}) => {
+    if (socket.id !== senderSocketId) return;
+    if (payload.command) {
+      applyCommandToTvs(payload.command, payload);
+    }
+  });
+
+  // --- RECEPTOR (SMART TV) ---
   socket.on('register-tv', (payload = {}) => {
+    const preAuthorized =
+      !securityPinEnabled ||
+      isLocalClient ||
+      (payload.pin && String(payload.pin).trim() === securityPinCode);
+
     const tvInfo = {
       id: socket.id,
       ip: clientIp || (isLocalClient ? 'Local (127.0.0.1)' : 'LAN'),
       rawIp: clientIp,
       isLocal: isLocalClient,
       device: payload.device || null,
+      authorized: preAuthorized,
       audioReady: Boolean(payload.audioReady),
       tvMuted: typeof payload.tvMuted === 'boolean' ? payload.tvMuted : !Boolean(payload.audioReady),
+      volume: typeof payload.volume === 'number' ? payload.volume : 100,
+      fitMode: payload.fitMode || 'contain',
+      paused: false,
+      blackout: false,
       connectedAt: Date.now()
     };
     tvClients.set(socket.id, tvInfo);
+
+    if (!preAuthorized) {
+      socket.emit('pin-required', { hostName: HOST_NAME });
+      broadcastDevicesState();
+      return;
+    }
 
     socket.emit('tv-registered', {
       tvId: socket.id,
@@ -397,31 +599,130 @@ io.on('connection', (socket) => {
     }
   });
 
+  socket.on('verify-pin', ({ pin, role } = {}) => {
+    const cleanPin = String(pin || '').trim();
+    const valid = !securityPinEnabled || cleanPin === securityPinCode;
+
+    if (!valid) {
+      socket.emit('pin-invalid');
+      return;
+    }
+
+    socket.emit('pin-verified');
+
+    if (role === 'remote' || remoteClients.has(socket.id)) {
+      const rem = remoteClients.get(socket.id);
+      if (rem) {
+        rem.authorized = true;
+        remoteClients.set(socket.id, rem);
+      }
+      broadcastDevicesState();
+      return;
+    }
+
+    const tv = tvClients.get(socket.id);
+    if (tv) {
+      tv.authorized = true;
+      tvClients.set(socket.id, tv);
+      socket.emit('tv-registered', {
+        tvId: socket.id,
+        tvIp: clientIp,
+        serverIp: getLocalIPv4(),
+        hostName: HOST_NAME,
+        isSenderStreaming,
+        sender: getPublicSenderSummary()
+      });
+      if (senderSocketId && isSenderStreaming) {
+        io.to(senderSocketId).emit('tv-joined', tv);
+      }
+      broadcastDevicesState();
+    }
+  });
+
   socket.on('tv-update-state', (payload = {}) => {
     const existing = tvClients.get(socket.id);
     if (!existing) return;
-    if (typeof payload.audioReady === 'boolean') {
-      existing.audioReady = payload.audioReady;
-    }
-    if (typeof payload.tvMuted === 'boolean') {
-      existing.tvMuted = payload.tvMuted;
-    }
-    if (payload.device) {
-      existing.device = payload.device;
-    }
+    if (typeof payload.audioReady === 'boolean') existing.audioReady = payload.audioReady;
+    if (typeof payload.tvMuted === 'boolean') existing.tvMuted = payload.tvMuted;
+    if (typeof payload.volume === 'number') existing.volume = payload.volume;
+    if (typeof payload.fitMode === 'string') existing.fitMode = payload.fitMode;
+    if (typeof payload.paused === 'boolean') existing.paused = payload.paused;
+    if (typeof payload.blackout === 'boolean') existing.blackout = payload.blackout;
+    if (payload.device) existing.device = payload.device;
     tvClients.set(socket.id, existing);
     broadcastDevicesState();
   });
 
   socket.on('tv-request-stream', () => {
     const tvInfo = tvClients.get(socket.id);
-    if (senderSocketId && isSenderStreaming && tvInfo) {
+    if (
+      senderSocketId &&
+      isSenderStreaming &&
+      tvInfo &&
+      (!securityPinEnabled || tvInfo.authorized)
+    ) {
       io.to(senderSocketId).emit('tv-joined', tvInfo);
     }
   });
 
+  // --- CONTROLE REMOTO PELO CELULAR (/remote) ---
+  socket.on('register-remote', (payload = {}) => {
+    const preAuthorized =
+      !securityPinEnabled ||
+      isLocalClient ||
+      (payload.pin && String(payload.pin).trim() === securityPinCode);
+
+    remoteClients.set(socket.id, {
+      id: socket.id,
+      ip: clientIp || (isLocalClient ? 'Local' : 'LAN'),
+      isLocal: isLocalClient,
+      device: payload.device || null,
+      authorized: preAuthorized
+    });
+
+    if (!preAuthorized) {
+      socket.emit('pin-required', { hostName: HOST_NAME });
+      broadcastDevicesState();
+      return;
+    }
+
+    socket.emit('remote-registered', {
+      hostName: HOST_NAME,
+      sender: getPublicSenderSummary()
+    });
+    broadcastDevicesState();
+  });
+
+  socket.on('remote-command', (payload = {}) => {
+    const rem = remoteClients.get(socket.id);
+    if (!rem || (securityPinEnabled && !rem.authorized)) {
+      socket.emit('pin-required', { hostName: HOST_NAME });
+      return;
+    }
+
+    const { command } = payload;
+    if (
+      command === 'set-mute' ||
+      command === 'set-volume' ||
+      command === 'set-fit' ||
+      command === 'set-pause' ||
+      command === 'set-blackout' ||
+      command === 'reconnect'
+    ) {
+      applyCommandToTvs(command, payload);
+    } else if (command === 'set-preset' && senderSocketId && payload.presetKey) {
+      activePresetKey = payload.presetKey;
+      io.to(senderSocketId).emit('remote-change-preset', { presetKey: payload.presetKey });
+    } else if (command === 'stop-stream' && senderSocketId) {
+      io.to(senderSocketId).emit('remote-stop-stream');
+    }
+  });
+
+  // --- WEBRTC SIGNALING ---
   socket.on('webrtc-offer', ({ targetId, sdp }) => {
     if (!targetId || !sdp) return;
+    const tv = tvClients.get(targetId);
+    if (tv && securityPinEnabled && !tv.authorized) return;
     io.to(targetId).emit('webrtc-offer', {
       senderId: socket.id,
       senderIp: getLocalIPv4(),
@@ -472,19 +773,32 @@ io.on('connection', (socket) => {
       }
       broadcastDevicesState();
     }
+
+    if (remoteClients.has(socket.id)) {
+      remoteClients.delete(socket.id);
+      broadcastDevicesState();
+    }
   });
+});
+
+server.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`\n[Mirra] A porta ${PORT} já está em uso. Acesse http://localhost:${PORT}\n`);
+    process.exit(0);
+  }
+  console.error('[Mirra] Erro ao iniciar servidor:', err);
+  process.exit(1);
 });
 
 server.listen(PORT, '0.0.0.0', () => {
   const localIp = getLocalIPv4();
   console.log('');
-  console.log('====================================================');
-  console.log('  Mirra — Espelhamento de Tela via WebRTC Local');
-  console.log('====================================================');
-  console.log(`  Dispositivo Host:         ${HOST_NAME}`);
-  console.log(`  URL do PC (Emissor):      http://localhost:${PORT}`);
-  console.log(`  URL da Smart TV (Wi-Fi):  http://${localIp}:${PORT}/tv`);
-  console.log(`  Acesso Rápido (Auto):     http://${localIp}:${PORT}`);
-  console.log('====================================================');
+  console.log('======================================================');
+  console.log('  Mirra — Espelhamento Local via WebRTC');
+  console.log('======================================================');
+  console.log(`  PC (Emissor):           http://localhost:${PORT}`);
+  console.log(`  Smart TV (Receptor):    http://${localIp}:${PORT}/tv`);
+  console.log(`  Celular (Controle):     http://${localIp}:${PORT}/remote`);
+  console.log('======================================================');
   console.log('');
 });
