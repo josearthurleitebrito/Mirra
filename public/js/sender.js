@@ -83,6 +83,11 @@
   const menuTvCount = document.getElementById('menuTvCount');
   const receiverSummaryChip = document.getElementById('receiverSummaryChip');
   const presetCards = document.querySelectorAll('.preset-card[data-preset]');
+  const headerPresetPill = document.getElementById('headerPresetPill');
+  const headerPresetText = document.getElementById('headerPresetText');
+  const btnToggleParams = document.getElementById('btnToggleParams');
+  const cinemaParamsDrawer = document.getElementById('cinemaParamsDrawer');
+  const dockIdleStatus = document.getElementById('dockIdleStatus');
 
   // Avisos e Identificação
   const hostSubtitle = document.getElementById('hostSubtitle');
@@ -266,6 +271,13 @@
     });
   });
 
+  const HEADER_PRESET_LABELS = {
+    '1080p30_cinema': '1080p · 30 Hz',
+    '1080p60_game': '1080p · 60 Hz',
+    '1080p30_sharp': '1080p · Texto',
+    '720p60_light': '720p · 60 Hz'
+  };
+
   function syncPresetCardsUi(selectedKey) {
     presetCards.forEach((card) => {
       const isSelected = card.dataset.preset === selectedKey;
@@ -275,6 +287,29 @@
     if (qualitySelect.value !== selectedKey && QUALITY_PRESETS[selectedKey]) {
       qualitySelect.value = selectedKey;
     }
+    if (headerPresetText) {
+      headerPresetText.textContent = HEADER_PRESET_LABELS[selectedKey] || '1080p · 30 Hz';
+    }
+  }
+
+  function toggleParamsDrawer() {
+    if (!cinemaParamsDrawer) return;
+    const willOpen = cinemaParamsDrawer.classList.contains('hidden');
+    cinemaParamsDrawer.classList.toggle('hidden', !willOpen);
+    if (btnToggleParams) {
+      btnToggleParams.classList.toggle('drawer-open', willOpen);
+    }
+  }
+
+  if (btnToggleParams) {
+    btnToggleParams.addEventListener('click', toggleParamsDrawer);
+  }
+
+  if (headerPresetPill) {
+    headerPresetPill.addEventListener('click', () => {
+      switchTab('transmitir');
+      toggleParamsDrawer();
+    });
   }
 
   const SENDER_PREFS_KEY = 'mirra_sender_prefs_v1';
@@ -500,8 +535,8 @@
 
     if (count === 0) {
       tvStatusDot.classList.remove('connected');
-      tvBridgeIcon.classList.remove('connected');
-      remoteDeviceTitle.textContent = 'Aguardando sua Smart TV...';
+      if (tvBridgeIcon) tvBridgeIcon.classList.remove('connected');
+      remoteDeviceTitle.textContent = 'Smart TV';
       remoteDeviceMeta.textContent = 'Abra o link ao lado na TV ou escaneie o QR';
       receiversList.innerHTML =
         '<p class="empty-state">Nenhuma TV conectada ainda. Abra o link na sua Smart TV para ela aparecer aqui automaticamente.</p>';
@@ -511,7 +546,7 @@
     }
 
     tvStatusDot.classList.add('connected');
-    tvBridgeIcon.classList.add('connected');
+    if (tvBridgeIcon) tvBridgeIcon.classList.add('connected');
     const primary = connectedReceivers[0];
     if (typeof primary.tvMuted === 'boolean') isRemoteTvMuted = primary.tvMuted;
     if (typeof primary.volume === 'number') remoteTvVolume = primary.volume;
@@ -521,8 +556,8 @@
     updateTvQuickBarVisibility();
     const primaryName =
       primary.device && primary.device.deviceName
-        ? `${primary.device.deviceName} • ${primary.device.browser || primary.device.osName}`
-        : 'Smart TV Conectada';
+        ? primary.device.deviceName
+        : 'Smart TV';
 
     remoteDeviceTitle.textContent =
       count === 1 ? primaryName : `${primaryName} (+${count - 1})`;
@@ -569,16 +604,21 @@
   function updateBridgeConnector() {
     const isLive = Boolean(localStream);
     const hasTv = connectedReceivers.length > 0;
-    bridgeConnector.classList.toggle('live', isLive && hasTv);
+    if (bridgeConnector) {
+      bridgeConnector.classList.toggle('live', isLive && hasTv);
+    }
 
-    if (isLive && hasTv) {
-      connectorLabel.textContent = 'Ao vivo';
-    } else if (isLive) {
-      connectorLabel.textContent = 'Capturando';
-    } else if (hasTv) {
-      connectorLabel.textContent = 'Conectado';
-    } else {
-      connectorLabel.textContent = 'Pronto';
+    if (connectorLabel) {
+      connectorLabel.classList.toggle('is-online', hasTv);
+      if (isLive && hasTv) {
+        connectorLabel.textContent = 'Transmitindo';
+      } else if (hasTv) {
+        connectorLabel.textContent = 'Conectada';
+      } else if (isLive) {
+        connectorLabel.textContent = 'Capturando';
+      } else {
+        connectorLabel.textContent = 'Aguardando';
+      }
     }
   }
 
@@ -622,15 +662,12 @@
   function updateStreamingUi(isStreaming) {
     btnStart.classList.toggle('hidden', isStreaming);
     btnStop.classList.toggle('hidden', !isStreaming);
-    if (btnSwitchSource) {
-      btnSwitchSource.classList.toggle('hidden', !isStreaming);
-    }
-    if (btnRemoteMuteTv) {
-      btnRemoteMuteTv.classList.toggle('hidden', !isStreaming);
-    }
     previewMeta.classList.toggle('hidden', !isStreaming);
     if (liveTelemetryBar) {
       liveTelemetryBar.classList.toggle('hidden', !isStreaming);
+    }
+    if (dockIdleStatus) {
+      dockIdleStatus.classList.toggle('hidden', isStreaming);
     }
     streamDot.classList.toggle('live', isStreaming);
     streamStateBadge.textContent = isStreaming ? 'Transmitindo ao vivo' : 'Standby';
@@ -642,9 +679,9 @@
       if (telRtt) telRtt.textContent = '-- ms';
       if (telCodec) telCodec.textContent = '--';
       previewPlaceholder.classList.remove('hidden');
-      previewPlaceholder.querySelector('span').textContent = 'Monitor pronto para espelhamento';
-      previewPlaceholder.querySelector('small').textContent =
-        'Selecione Tela Cheia → Monitor 1 e marque Compartilhar áudio do sistema';
+      previewPlaceholder.querySelector('span').textContent = 'Palco pronto para espelhamento';
+      previewPlaceholder.querySelector('small').innerHTML =
+        'Clique em <strong>Transmitir para TV</strong>, escolha <em>Monitor 1</em> e ative o áudio do sistema';
     } else {
       updateRemoteMuteButtonUi();
       updatePreviewVisibility();

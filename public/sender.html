@@ -3,33 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090d10" />
-  <title>Mirra — Transmissão Local</title>
+  <meta name="theme-color" content="#070709" />
+  <title>Mirra — Cinema Cast</title>
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/css/ui-kit.css" />
   <link rel="stylesheet" href="/css/sender.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Cabeçalho Minimalista -->
+    <!-- Barra Superior Flutuante (Modelo 1 — Cinema OLED Lounge) -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">
-          <img src="/assets/icon.svg" alt="Mirra" width="34" height="34" />
+          <img src="/assets/icon.svg" alt="Mirra" width="36" height="36" />
           <span class="brand-dot" id="streamDot"></span>
         </div>
         <div class="brand-text">
-          <div class="brand-title-row">
-            <h1>Mirra</h1>
-            <span class="brand-tag">LAN Cast</span>
-          </div>
-          <p class="subtitle" id="hostSubtitle">Espelhamento direto via rede local</p>
+          <h1>Mirra</h1>
+          <span class="sr-only" id="hostSubtitle">Espelhamento local</span>
         </div>
       </div>
 
       <nav class="main-menu" aria-label="Navegação principal">
         <button type="button" class="menu-tab active" data-tab="transmitir">
-          Transmitir
+          Transmitir Tela
         </button>
         <button type="button" class="menu-tab" data-tab="dispositivos">
           Dispositivos <span class="tab-count" id="menuTvCount">0</span>
@@ -37,18 +34,24 @@
         <button type="button" class="menu-tab" data-tab="diagnostico">
           Sistema
         </button>
-        <a href="/tv" class="menu-tab menu-link" title="Alternar para receptor de TV">
+        <a href="/tv" class="menu-tab menu-link" title="Alternar para tela receptora">
           Modo TV
         </a>
       </nav>
+
+      <div class="topbar-right">
+        <button type="button" class="m-badge preset-pill-trigger" id="headerPresetPill" title="Alterar perfil e parâmetros de sinal">
+          <span id="headerPresetText">1080p · 30 Hz</span>
+        </button>
+      </div>
     </header>
 
     <main class="container">
-      <!-- Avisos Contextuais Limpos -->
+      <!-- Alertas Contextuais -->
       <div class="alert-banner hidden" id="webviewWarning">
         <div class="alert-content">
           <strong>Navegador embutido (<span id="webviewName">WebView</span>)</strong>
-          <span>Para liberar a seleção de monitor do sistema, abra o painel no navegador principal do computador.</span>
+          <span>Abra o painel no navegador principal do computador para habilitar a captura de monitor.</span>
         </div>
         <button type="button" class="m-btn m-btn-primary m-btn-sm alert-btn" id="btnOpenExternalBrowser">
           Abrir no Navegador
@@ -87,172 +90,133 @@
 
       <div class="alert-banner error hidden" id="errorBanner"></div>
 
-      <!-- Barra Linear de Status do Link (Origem <-> Destino) -->
-      <section class="signal-bar" aria-label="Link entre dispositivos">
-        <div class="signal-node">
-          <span class="node-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          </span>
-          <div class="node-meta">
-            <span class="node-label">Emissor</span>
-            <strong id="localDeviceTitle">Detectando...</strong>
-            <small id="localDeviceMeta">--</small>
-          </div>
-        </div>
+      <!-- Elementos ocultos de estado mantidos p/ sincronia completa -->
+      <div class="hidden" aria-hidden="true">
+        <span id="localDeviceTitle"></span>
+        <span id="localDeviceMeta"></span>
+        <span id="remoteDeviceMeta"></span>
+        <span id="tvBridgeIcon"></span>
+        <span id="bridgeConnector"></span>
+        <span id="streamStateBadge">Standby</span>
+      </div>
 
-        <div class="signal-link" id="bridgeConnector" aria-hidden="true">
-          <span class="signal-line"></span>
-          <span class="signal-state" id="connectorLabel">Pronto</span>
-          <span class="signal-line"></span>
-        </div>
-
-        <button type="button" class="signal-node node-interactive" id="receiverSummaryChip">
-          <span class="node-icon tv-node-icon" id="tvBridgeIcon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="7" y1="22" x2="17" y2="22"/></svg>
-          </span>
-          <div class="node-meta">
-            <div class="node-label-row">
-              <span class="node-label">Receptor</span>
-              <span class="m-dot" id="tvStatusDot"></span>
-            </div>
-            <strong id="remoteDeviceTitle">Nenhuma TV conectada</strong>
-            <small id="remoteDeviceMeta">Abra o endereço ao lado na Smart TV</small>
-          </div>
-        </button>
-      </section>
-
-      <!-- ABA 1: TRANSMITIR -->
+      <!-- ABA 1: TRANSMITIR TELA (Layout Modelo 1 — Cinema OLED Lounge) -->
       <section class="tab-panel active" id="tab-transmitir">
-        <div class="workspace-grid">
-          <!-- Painel de Transmissão -->
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h2>Transmissão de Tela</h2>
-                <p class="panel-sub">Selecione o perfil de sinal para sua rede local</p>
+        <div class="cinema-layout">
+          <!-- Coluna Principal: Palco 16:9 + Dock Inferior Flutuante -->
+          <div class="cinema-main-col">
+            <!-- Palco 16:9 Widescreen -->
+            <div class="cinema-stage-frame">
+              <div class="preview-wrapper" id="previewWrapper">
+                <video id="previewVideo" autoplay muted playsinline></video>
+
+                <div class="preview-placeholder" id="previewPlaceholder">
+                  <div class="stage-ambient" aria-hidden="true"></div>
+                  <img src="/assets/icon.svg" alt="" width="46" height="46" class="stage-mark" />
+                  <span>Palco pronto para espelhamento</span>
+                  <small>Clique em <strong>Transmitir para TV</strong>, escolha <em>Monitor 1</em> e ative o áudio do sistema</small>
+                </div>
+
+                <div class="preview-meta hidden" id="previewMeta">
+                  <span id="previewResolution">--</span>
+                  <span id="previewAudioStatus">--</span>
+                </div>
               </div>
-              <span class="m-badge" id="streamStateBadge">Standby</span>
             </div>
 
-            <!-- Seletor Clean de Perfis (Zero emojis, ícones vetoriais precisos) -->
-            <div class="preset-grid" role="radiogroup" aria-label="Perfil de transmissão">
-              <button type="button" class="preset-card active" data-preset="1080p30_cinema" role="radio" aria-checked="true">
-                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
-                <div class="preset-copy">
+            <!-- Dock Inferior Flutuante (Modelo 1) -->
+            <div class="cinema-dock">
+              <div class="dock-left">
+                <button type="button" class="m-btn m-btn-primary m-btn-lg" id="btnStart">
+                  Transmitir para TV
+                </button>
+
+                <button type="button" class="m-btn m-btn-danger m-btn-lg hidden" id="btnStop">
+                  Parar Transmissão
+                </button>
+
+                <button type="button" class="m-btn m-btn-circle" id="btnRemoteMuteTv" title="Silenciar ou ativar som na Smart TV" aria-label="Alternar som na TV">
+                  <span class="btn-inline-icon" id="remoteMuteIcon" aria-hidden="true">
+                    <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                  </span>
+                  <span class="sr-only" id="remoteMuteLabel">Mutar na TV</span>
+                </button>
+
+                <button type="button" class="m-btn m-btn-circle" id="btnSwitchSource" title="Trocar monitor, janela ou aba sem desconectar a TV" aria-label="Trocar fonte de tela">
+                  <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                </button>
+
+                <button type="button" class="m-btn m-btn-circle" id="btnToggleParams" title="Perfis de imagem, volume da TV e ajustes" aria-label="Abrir ajustes">
+                  <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                </button>
+              </div>
+
+              <!-- Telemetria ao Vivo Integrada no Dock (1s) -->
+              <div class="dock-right">
+                <div class="telemetry-inline hidden" id="liveTelemetryBar" aria-live="polite">
+                  <span><b id="telFps">--</b> FPS</span>
+                  <span class="tel-sep">&middot;</span>
+                  <span id="telBitrate">-- Mbps</span>
+                  <span class="tel-sep">&middot;</span>
+                  <span id="telRtt">-- ms</span>
+                  <span class="tel-sep">&middot;</span>
+                  <span id="telCodec">--</span>
+                </div>
+                <div class="dock-idle-meta" id="dockIdleStatus">
+                  Standby &middot; H.264 &middot; Estéreo
+                </div>
+              </div>
+            </div>
+
+            <!-- Gaveta Discreta de Perfis, Volume da TV e Codificação -->
+            <div class="cinema-params-panel hidden" id="cinemaParamsDrawer">
+              <div class="preset-grid" role="radiogroup" aria-label="Perfil de transmissão">
+                <button type="button" class="preset-card active" data-preset="1080p30_cinema" role="radio" aria-checked="true">
                   <strong>1080p · 30 Hz</strong>
                   <span>Filmes e uso geral</span>
-                </div>
-              </button>
+                </button>
 
-              <button type="button" class="preset-card" data-preset="1080p60_game" role="radio" aria-checked="false">
-                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                <div class="preset-copy">
-                  <strong>Baixa Latência</strong>
-                  <span>1080p · 60 Hz alto fluxo</span>
-                </div>
-              </button>
+                <button type="button" class="preset-card" data-preset="1080p60_game" role="radio" aria-checked="false">
+                  <strong>1080p · 60 Hz</strong>
+                  <span>Baixa latência</span>
+                </button>
 
-              <button type="button" class="preset-card" data-preset="1080p30_sharp" role="radio" aria-checked="false">
-                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-                <div class="preset-copy">
+                <button type="button" class="preset-card" data-preset="1080p30_sharp" role="radio" aria-checked="false">
                   <strong>Nitidez Texto</strong>
-                  <span>1080p · leitura e código</span>
-                </div>
-              </button>
-
-              <button type="button" class="preset-card" data-preset="720p60_light" role="radio" aria-checked="false">
-                <svg class="preset-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-                <div class="preset-copy">
-                  <strong>Alcance Wi-Fi</strong>
-                  <span>720p · 60 Hz econômico</span>
-                </div>
-              </button>
-            </div>
-
-            <!-- Monitor de Preview -->
-            <div class="preview-wrapper" id="previewWrapper">
-              <video id="previewVideo" autoplay muted playsinline></video>
-              <div class="preview-placeholder" id="previewPlaceholder">
-                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                  <path d="M2 16.1A5 5 0 0 1 5.9 20"/><path d="M2 12.05A9 9 0 0 1 9.95 20"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/>
-                </svg>
-                <span>Monitor pronto para espelhamento</span>
-                <small>Selecione Tela Cheia &rarr; Monitor 1 e marque Compartilhar áudio do sistema</small>
-              </div>
-              <div class="preview-meta hidden" id="previewMeta">
-                <span id="previewResolution">--</span>
-                <span id="previewAudioStatus">--</span>
-              </div>
-            </div>
-
-            <!-- Linha Discreta de Telemetria ao Vivo (1s) -->
-            <div class="telemetry-bar hidden" id="liveTelemetryBar" aria-live="polite">
-              <span class="telemetry-metric"><span>FPS</span><strong id="telFps">--</strong></span>
-              <span class="telemetry-dot" aria-hidden="true">&middot;</span>
-              <span class="telemetry-metric"><span>Bitrate</span><strong id="telBitrate">-- Mbps</strong></span>
-              <span class="telemetry-dot" aria-hidden="true">&middot;</span>
-              <span class="telemetry-metric"><span>RTT</span><strong id="telRtt">-- ms</strong></span>
-              <span class="telemetry-dot" aria-hidden="true">&middot;</span>
-              <span class="telemetry-metric"><span>Codec</span><strong id="telCodec">--</strong></span>
-            </div>
-
-            <!-- Barra de Ação Principal -->
-            <div class="actions-bar">
-              <button type="button" class="m-btn m-btn-primary m-btn-lg" id="btnStart">
-                <svg class="m-icon m-icon-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16.1A5 5 0 0 1 5.9 20"/><path d="M2 12.05A9 9 0 0 1 9.95 20"/><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
-                Iniciar Espelhamento
-              </button>
-
-              <button type="button" class="m-btn m-btn-secondary hidden" id="btnSwitchSource" title="Trocar de monitor, janela ou aba sem desconectar a Smart TV">
-                <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                <span>Trocar Tela</span>
-              </button>
-
-              <button type="button" class="m-btn m-btn-secondary hidden" id="btnRemoteMuteTv" title="Alternar áudio diretamente na Smart TV">
-                <span class="btn-inline-icon" id="remoteMuteIcon" aria-hidden="true">
-                  <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-                </span>
-                <span id="remoteMuteLabel">Mutar na TV</span>
-              </button>
-
-              <button type="button" class="m-btn m-btn-danger m-btn-lg hidden" id="btnStop">
-                <svg class="m-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-                Parar Transmissão
-              </button>
-            </div>
-
-            <!-- Controle Direto da Smart TV pelo PC -->
-            <div class="tv-remote-strip hidden" id="tvQuickRemoteBar" aria-label="Controle remoto da TV pelo PC">
-              <div class="tv-vol-control">
-                <span class="remote-strip-label">Volume TV</span>
-                <button type="button" class="m-btn m-btn-secondary m-btn-sm vol-step-btn" id="btnTvVolDown" aria-label="Diminuir volume da TV">&minus;</button>
-                <input type="range" id="tvVolumeSlider" min="0" max="100" step="5" value="100" aria-label="Volume da TV" />
-                <button type="button" class="m-btn m-btn-secondary m-btn-sm vol-step-btn" id="btnTvVolUp" aria-label="Aumentar volume da TV">+</button>
-                <strong class="vol-readout" id="tvVolumeLabel">100%</strong>
-              </div>
-
-              <div class="tv-extra-controls">
-                <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnTvFitMode" title="Cortar barras pretas de filmes ultrawide ou ajustar tela">
-                  Tela: 16:9
+                  <span>Leitura e código</span>
                 </button>
-                <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnTvPause" title="Congelar/retomar imagem na TV">
-                  Pausar TV
+
+                <button type="button" class="preset-card" data-preset="720p60_light" role="radio" aria-checked="false">
+                  <strong>720p · 60 Hz</strong>
+                  <span>Alcance Wi-Fi</span>
                 </button>
               </div>
-            </div>
 
-            <!-- Parâmetros Técnicos Discretos -->
-            <details class="advanced-drawer">
-              <summary>
-                <span>Parâmetros de codificação e áudio</span>
-                <span class="drawer-chevron" aria-hidden="true">+</span>
-              </summary>
+              <div class="tv-remote-strip" id="tvQuickRemoteBar" aria-label="Controle remoto da TV pelo PC">
+                <div class="tv-vol-control">
+                  <span class="remote-strip-label">Volume TV</span>
+                  <button type="button" class="m-btn m-btn-secondary m-btn-sm vol-step-btn" id="btnTvVolDown" aria-label="Diminuir volume">&minus;</button>
+                  <input type="range" id="tvVolumeSlider" min="0" max="100" step="5" value="100" aria-label="Volume da TV" />
+                  <button type="button" class="m-btn m-btn-secondary m-btn-sm vol-step-btn" id="btnTvVolUp" aria-label="Aumentar volume">+</button>
+                  <strong class="vol-readout" id="tvVolumeLabel">100%</strong>
+                </div>
+
+                <div class="tv-extra-controls">
+                  <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnTvFitMode">
+                    Tela: 16:9
+                  </button>
+                  <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnTvPause">
+                    Pausar TV
+                  </button>
+                </div>
+              </div>
+
               <div class="controls-grid">
                 <div class="field">
                   <label for="qualitySelect">Taxa de bits</label>
                   <select id="qualitySelect" class="m-select">
                     <option value="1080p30_cinema" selected>1080p 30Hz · 10 Mbps (Filmes)</option>
-                    <option value="1080p60_game">1080p 60Hz · 14 Mbps (Baixa Latência)</option>
+                    <option value="1080p60_game">1080p 60Hz · 14 Mbps (Fluido)</option>
                     <option value="1080p30_sharp">1080p 30Hz · 8 Mbps (Texto)</option>
                     <option value="720p60_light">720p 60Hz · 6 Mbps (Alcance)</option>
                   </select>
@@ -263,7 +227,7 @@
                   <select id="codecSelect" class="m-select">
                     <option value="h264" selected>H.264 (Hardware Smart TV)</option>
                     <option value="vp8">VP8 (Alternativo)</option>
-                    <option value="vp9">VP9 (Texto de alta precisão)</option>
+                    <option value="vp9">VP9 (Texto de precisão)</option>
                   </select>
                 </div>
 
@@ -276,49 +240,49 @@
                 </div>
 
                 <div class="field">
-                  <label for="previewToggleSelect">Monitoramento local</label>
+                  <label for="previewToggleSelect">Preview local</label>
                   <select id="previewToggleSelect" class="m-select">
-                    <option value="on" selected>Ativo (mutado)</option>
-                    <option value="off">Pausado (+GPU livre)</option>
+                    <option value="on" selected>Visível (mutado)</option>
+                    <option value="off">Oculto (+GPU livre)</option>
                   </select>
                 </div>
               </div>
-            </details>
+            </div>
           </div>
 
-          <!-- Painel de Conexão: Smart TV + Controle no Celular -->
-          <aside class="panel tv-panel">
-            <div class="panel-head qr-panel-head">
-              <div>
-                <h2 id="qrCardTitle">Conectar Smart TV</h2>
-                <p class="panel-sub" id="qrCardSub">Acesso direto pelo navegador da TV</p>
-              </div>
-              <div class="qr-mode-switch" role="tablist" aria-label="Modo de QR Code">
-                <button type="button" class="qr-mode-btn active" data-qr-mode="tv" role="tab" aria-selected="true">TV</button>
-                <button type="button" class="qr-mode-btn" data-qr-mode="remote" role="tab" aria-selected="false">Celular</button>
+          <!-- Coluna Lateral Minimalista (Modelo 1 — Conectar Smart TV) -->
+          <aside class="tv-lounge-card">
+            <div class="tv-card-top">
+              <h2 id="qrCardTitle">Conectar Smart TV</h2>
+              <p id="qrCardSub" class="tv-card-sub">Escaneie ou digite no navegador</p>
+
+              <div class="qr-mode-switch" role="tablist" aria-label="Destino do QR Code">
+                <button type="button" class="qr-mode-btn active" data-qr-mode="tv" role="tab" aria-selected="true">Smart TV</button>
+                <button type="button" class="qr-mode-btn" data-qr-mode="remote" role="tab" aria-selected="false">Controle</button>
               </div>
             </div>
 
-            <div class="qr-stage">
+            <div class="qr-cushion">
               <div class="qr-wrapper">
-                <img id="qrCodeImg" alt="QR Code de acesso rápido" class="hidden" />
+                <img id="qrCodeImg" alt="QR Code de conexão" class="hidden" />
                 <div id="qrLoading" class="qr-loading">Gerando...</div>
               </div>
             </div>
 
-            <div class="field">
-              <label id="qrUrlLabel">Endereço na mesma rede Wi-Fi</label>
-              <div class="url-box">
-                <code id="tvUrlText">Carregando...</code>
-                <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
-              </div>
+            <div class="url-pill-box">
+              <span class="sr-only" id="qrUrlLabel">Endereço local</span>
+              <code id="tvUrlText">Carregando...</code>
+              <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
             </div>
 
-            <ol class="clean-steps" id="qrStepsList">
-              <li><span>01</span><div>Abra o endereço acima no navegador da TV.</div></li>
-              <li><span>02</span><div>Clique em <strong>Iniciar Espelhamento</strong> neste PC.</div></li>
-              <li><span>03</span><div>Confirme com <strong>OK</strong> no controle da TV para áudio e tela cheia.</div></li>
-            </ol>
+            <ol class="sr-only" id="qrStepsList"></ol>
+
+            <button type="button" class="tv-connection-footer" id="receiverSummaryChip" title="Ver dispositivos conectados">
+              <span class="footer-tv-name" id="remoteDeviceTitle">Nenhuma TV</span>
+              <span class="tel-sep">&middot;</span>
+              <span class="footer-tv-state" id="connectorLabel">Aguardando</span>
+              <span class="m-dot" id="tvStatusDot"></span>
+            </button>
           </aside>
         </div>
       </section>
@@ -346,7 +310,7 @@
         </div>
       </section>
 
-      <!-- ABA 3: SISTEMA, REDE & FIREWALL -->
+      <!-- ABA 3: SISTEMA, SEGURANÇA & FIREWALL -->
       <section class="tab-panel" id="tab-diagnostico">
         <div class="workspace-grid">
           <div class="panel">
@@ -371,7 +335,7 @@
               <div class="kit-link-row">
                 <div>
                   <strong>Identidade Visual &amp; Componentes</strong>
-                  <small>Tokens de cor, ícones vetoriais e padrões de interface do Mirra</small>
+                  <small>Logo 3 e paleta Cinema OLED Lounge do Mirra</small>
                 </div>
                 <a href="/kit" class="m-btn m-btn-secondary m-btn-sm">Abrir UI Kit</a>
               </div>
@@ -393,7 +357,6 @@
               <h2>Segurança, DRM &amp; Firewall</h2>
             </div>
 
-            <!-- PIN Opcional p/ Redes Compartilhadas -->
             <div class="pin-config-box">
               <div class="pin-config-row">
                 <div>
@@ -417,7 +380,6 @@
               </div>
             </div>
 
-            <!-- Dica Prática contra Tela Preta de DRM -->
             <div class="drm-tip-box">
               <strong>Tela preta em filmes (Netflix, Prime Video, Disney+)?</strong>
               <p>
