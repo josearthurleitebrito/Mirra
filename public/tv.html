@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mirra — Smart TV</title>
+  <link rel="stylesheet" href="/css/tv.css" />
+</head>
+<body>
+  <div class="stage" id="stage">
+    <video id="tvVideo" autoplay muted playsinline webkit-playsinline></video>
+
+    <div class="overlay" id="waitingOverlay">
+      <p class="waiting-text" id="waitingText">Aguardando transmissão do PC...</p>
+
+      <button type="button" class="activate-btn" id="btnActivate" autofocus>
+        Conectar e Ativar Áudio / Tela Cheia
+      </button>
+
+      <p class="sub-status" id="subStatus">Conectando ao servidor local...</p>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/tv.js"></script>
+</body>
+</html>
