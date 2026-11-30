@@ -93,6 +93,7 @@
   const receiverSuggestionBanner = document.getElementById('receiverSuggestionBanner');
   const suggestedDeviceLabel = document.getElementById('suggestedDeviceLabel');
   const sameMachineTvWarning = document.getElementById('sameMachineTvWarning');
+  const btnCloseSameMachineWarning = document.getElementById('btnCloseSameMachineWarning');
   const errorBanner = document.getElementById('errorBanner');
 
   // Ponte de Dispositivos
@@ -124,13 +125,8 @@
 
   // Rede & QR Code
   const tvUrlText = document.getElementById('tvUrlText');
-  const shortTvUrlText = document.getElementById('shortTvUrlText');
-  const directTvUrlText = document.getElementById('directTvUrlText');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
-  const btnCopyShortUrl = document.getElementById('btnCopyShortUrl');
-  const btnCopyDirectUrl = document.getElementById('btnCopyDirectUrl');
   const qrCodeImg = document.getElementById('qrCodeImg');
-  const qrCodeImgLarge = document.getElementById('qrCodeImgLarge');
   const qrLoading = document.getElementById('qrLoading');
   const interfaceSelect = document.getElementById('interfaceSelect');
 
@@ -152,6 +148,7 @@
   let hostName = '';
   let currentNetworkData = null;
   let connectedReceivers = [];
+  let sameMachineWarningDismissed = false;
   let statsInterval = null;
   const lastBytesByTv = new Map();
   const peerConnections = new Map();
@@ -198,7 +195,19 @@
 
   function updateLocalSameMachineWarning() {
     const hasLocalTvTab = connectedReceivers.some((tv) => tv.isLocal);
-    sameMachineTvWarning.classList.toggle('hidden', !hasLocalTvTab);
+    if (!hasLocalTvTab) {
+      sameMachineWarningDismissed = false;
+      sameMachineTvWarning.classList.add('hidden');
+      return;
+    }
+    sameMachineTvWarning.classList.toggle('hidden', sameMachineWarningDismissed);
+  }
+
+  if (btnCloseSameMachineWarning) {
+    btnCloseSameMachineWarning.addEventListener('click', () => {
+      sameMachineWarningDismissed = true;
+      sameMachineTvWarning.classList.add('hidden');
+    });
   }
 
   function renderLocalDeviceIdentity() {
@@ -311,15 +320,11 @@
       hostName = data.hostName || hostName;
       renderLocalDeviceIdentity();
 
-      tvUrlText.textContent = data.tvShortUrl || data.tvUrl;
-      shortTvUrlText.textContent = data.tvShortUrl || data.tvUrl;
-      directTvUrlText.textContent = data.tvUrl;
+      tvUrlText.textContent = data.tvUrl;
 
       if (data.qrCodeDataUrl) {
         qrCodeImg.src = data.qrCodeDataUrl;
         qrCodeImg.classList.remove('hidden');
-        qrCodeImgLarge.src = data.qrCodeDataUrl;
-        qrCodeImgLarge.classList.remove('hidden');
         qrLoading.classList.add('hidden');
       }
 
@@ -1112,13 +1117,7 @@
   });
 
   btnCopyUrl.addEventListener('click', () =>
-    copyWithFeedback(btnCopyUrl, currentNetworkData && (currentNetworkData.tvShortUrl || currentNetworkData.tvUrl))
-  );
-  btnCopyShortUrl.addEventListener('click', () =>
-    copyWithFeedback(btnCopyShortUrl, currentNetworkData && currentNetworkData.tvShortUrl)
-  );
-  btnCopyDirectUrl.addEventListener('click', () =>
-    copyWithFeedback(btnCopyDirectUrl, currentNetworkData && currentNetworkData.tvUrl)
+    copyWithFeedback(btnCopyUrl, currentNetworkData && currentNetworkData.tvUrl)
   );
   btnCopyFirewall.addEventListener('click', () =>
     copyWithFeedback(btnCopyFirewall, firewallCmd.textContent)

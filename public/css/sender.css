@@ -185,6 +185,7 @@ body {
 
 /* Avisos Clean */
 .alert-banner {
+  position: relative;
   background-color: var(--m-surface-1);
   border: 1px solid rgba(245, 158, 11, 0.35);
   border-left: 3px solid var(--m-warn);
@@ -196,8 +197,54 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.alert-banner.amber {
+  background-color: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-left: 3px solid #f59e0b;
+  padding-right: 38px;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+.alert-amber-icon {
+  color: #f59e0b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.alert-banner.amber .alert-content strong {
+  color: #fcd34d;
+}
+
+.alert-close-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(252, 211, 77, 0.72);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.alert-close-btn:hover {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fef3c7;
 }
 
 .alert-content {
@@ -650,24 +697,19 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #ffffff;
+  background-color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
-  width: min(56vw, 176px);
-  height: min(56vw, 176px);
-  padding: 10px;
+  width: min(54vw, 170px);
+  height: min(54vw, 170px);
+  padding: 7px;
 }
 
-.qr-wrapper.qr-lg {
-  width: min(68vw, 220px);
-  height: min(68vw, 220px);
-  margin-bottom: 8px;
-}
-
-#qrCodeImg,
-#qrCodeImgLarge {
+#qrCodeImg {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
 }
 
 .qr-loading {
@@ -867,31 +909,37 @@ body {
   padding: 8px 0;
 }
 
-/* Aba Rede & Sistema */
-.network-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
-  gap: 24px;
-  align-items: center;
-}
-
-.network-fields {
+/* Seção complementar da aba Sistema */
+.system-extra-box {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--m-border);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  min-width: 0;
 }
 
-.qr-large-box {
+.kit-link-row {
+  background-color: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius-sm);
+  padding: 11px 13px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.text-muted {
-  color: var(--m-text-3);
-  font-size: 0.77rem;
+.kit-link-row strong {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.kit-link-row small {
+  color: var(--m-text-2);
+  font-size: 0.75rem;
 }
 
 .diag-list {

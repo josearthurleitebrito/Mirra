@@ -33,15 +33,9 @@
         <button type="button" class="menu-tab" data-tab="dispositivos">
           Dispositivos <span class="tab-count" id="menuTvCount">0</span>
         </button>
-        <button type="button" class="menu-tab" data-tab="conectar">
-          Rede &amp; QR
-        </button>
         <button type="button" class="menu-tab" data-tab="diagnostico">
           Sistema
         </button>
-        <a href="/kit" class="menu-tab" title="Visualizar UI Kit e Identidade Visual">
-          UI Kit
-        </a>
         <a href="/tv" class="menu-tab menu-link" title="Alternar para receptor de TV">
           Modo TV
         </a>
@@ -75,11 +69,19 @@
         <a href="/tv" class="m-btn m-btn-primary m-btn-sm alert-btn">Abrir Modo TV</a>
       </div>
 
-      <div class="alert-banner info hidden" id="sameMachineTvWarning">
+      <div class="alert-banner amber hidden" id="sameMachineTvWarning">
+        <span class="alert-amber-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+        </span>
         <div class="alert-content">
-          <strong>Receptor aberto neste mesmo PC:</strong>
+          <strong>Receptor aberto neste mesmo PC</strong>
           <span>Manter uma aba <code>/tv</code> visível no monitor capturado gera repetição de imagem (espelho infinito). Minimize a aba local ou acesse pela Smart TV.</span>
         </div>
+        <button type="button" class="alert-close-btn" id="btnCloseSameMachineWarning" aria-label="Fechar aviso" title="Fechar aviso">&times;</button>
       </div>
 
       <div class="alert-banner error hidden" id="errorBanner"></div>
@@ -297,51 +299,7 @@
         </div>
       </section>
 
-      <!-- ABA 3: REDE & QR -->
-      <section class="tab-panel" id="tab-conectar">
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2>Interfaces de Rede &amp; Endereços</h2>
-              <p class="panel-sub">Selecione o adaptador conectado ao mesmo roteador da Smart TV</p>
-            </div>
-          </div>
-
-          <div class="network-grid">
-            <div class="network-fields">
-              <div class="field">
-                <label for="interfaceSelect">Interface IPv4 ativa</label>
-                <select id="interfaceSelect" class="m-select"></select>
-              </div>
-
-              <div class="field">
-                <label>Endereço curto (auto-detecção de dispositivo)</label>
-                <div class="url-box compact-url-box">
-                  <code id="shortTvUrlText">--</code>
-                  <button type="button" class="btn-copy" id="btnCopyShortUrl">Copiar</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <label>Rota direta do receptor</label>
-                <div class="url-box compact-url-box">
-                  <code id="directTvUrlText">--</code>
-                  <button type="button" class="btn-copy" id="btnCopyDirectUrl">Copiar</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="qr-large-box">
-              <div class="qr-wrapper qr-lg">
-                <img id="qrCodeImgLarge" alt="QR Code ampliado" class="hidden" />
-              </div>
-              <small class="text-muted">Leitura rápida via câmera</small>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ABA 4: SISTEMA & FIREWALL -->
+      <!-- ABA 3: SISTEMA, REDE & FIREWALL -->
       <section class="tab-panel" id="tab-diagnostico">
         <div class="workspace-grid">
           <div class="panel">
@@ -356,6 +314,21 @@
               <strong id="loopbackTestValue">--</strong>
             </div>
             <ul class="diag-list" id="diagChecklist"></ul>
+
+            <div class="system-extra-box">
+              <div class="field">
+                <label for="interfaceSelect">Adaptador de rede IPv4 ativo</label>
+                <select id="interfaceSelect" class="m-select"></select>
+              </div>
+
+              <div class="kit-link-row">
+                <div>
+                  <strong>Identidade Visual &amp; Componentes</strong>
+                  <small>Tokens de cor, ícones vetoriais e padrões de interface do Mirra</small>
+                </div>
+                <a href="/kit" class="m-btn m-btn-secondary m-btn-sm">Abrir UI Kit</a>
+              </div>
+            </div>
           </div>
 
           <div class="panel">

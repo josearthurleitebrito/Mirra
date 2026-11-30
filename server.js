@@ -123,12 +123,12 @@ app.get('/api/info', async (req, res) => {
     const tvUrl = `http://${requestedIp}:${PORT}/tv`;
 
     const qrCodeDataUrl = await QRCode.toDataURL(tvUrl, {
-      width: 240,
+      width: 232,
       margin: 1,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#000000',
-        light: '#FFFFFF'
+        dark: '#090D10',
+        light: '#E4E4E7'
       }
     });
 
@@ -202,7 +202,7 @@ app.get('/', (req, res) => {
   const ua = req.headers['user-agent'] || '';
 
   if (!fromHostPc || isTvOrMobileUserAgent(ua)) {
-    return sendPageOrFallback(res, 'tv.html', 'Mirra — Receptor (Smart TV)');
+    return res.redirect('/tv');
   }
 
   const hostHeader = (req.headers.host || '').split(':')[0];
