@@ -3,62 +3,82 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mirra — Smart TV &amp; Receptor</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%232563eb'/></svg>" />
+  <title>Mirra — Smart TV</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="stylesheet" href="/css/ui-kit.css" />
   <link rel="stylesheet" href="/css/tv.css" />
 </head>
 <body>
   <div class="stage" id="stage">
-    <video id="tvVideo" autoplay muted playsinline webkit-playsinline></video>
+    <video id="tvVideo" autoplay muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback></video>
 
-    <!-- Botão flutuante do Menu (oculta automaticamente durante reprodução inativa) -->
+    <!-- Botão clean do Menu (some automaticamente após 3s de vídeo ativo) -->
     <button type="button" class="menu-trigger" id="btnToggleMenu" aria-label="Abrir menu">
-      &#9776; Menu
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+      </svg>
+      <span>Menu</span>
     </button>
 
-    <!-- Tela de Espera / Ativação de Áudio -->
-    <div class="overlay waiting-bg" id="waitingOverlay">
-      <div class="devices-badges">
-        <span class="device-pill" id="tvSelfBadge">Detectando este aparelho...</span>
-        <span class="device-pill muted" id="tvSenderBadge">Buscando PC na rede...</span>
-      </div>
-
-      <p class="waiting-text" id="waitingText">Aguardando transmissão do PC...</p>
-
-      <button type="button" class="activate-btn" id="btnActivate" autofocus>
-        Conectar e Ativar Áudio / Tela Cheia
-      </button>
-
-      <p class="sub-status" id="subStatus">Conectando ao servidor local...</p>
+    <!-- Aviso discreto contra espelho infinito em testes locais -->
+    <div class="local-mirror-toast hidden" id="localMirrorToast">
+      <span>
+        <strong>Aba aberta no mesmo PC:</strong> manter esta tela visível no monitor capturado gera efeito de espelho infinito. Na Smart TV a imagem fica normal.
+      </span>
+      <button type="button" class="toast-dismiss" id="btnDismissMirrorToast">Dispensar</button>
     </div>
 
-    <!-- Menu Retrátil Completo (Controle Remoto / Mouse) -->
-    <aside class="tv-menu hidden" id="tvMenuPanel" aria-label="Menu de controle da TV">
+    <!-- Tela de Espera Clean -->
+    <div class="overlay waiting-bg" id="waitingOverlay">
+      <div class="waiting-card">
+        <img src="/assets/icon.svg" alt="Mirra" class="tv-brand-icon" width="56" height="56" />
+
+        <div class="devices-badges">
+          <span class="device-pill" id="tvSelfBadge">Identificando receptor...</span>
+          <span class="device-pill muted" id="tvSenderBadge">Aguardando PC...</span>
+        </div>
+
+        <h1 class="waiting-text" id="waitingText">Aguardando transmissão do PC...</h1>
+
+        <button type="button" class="activate-btn" id="btnActivate" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Conectar e Ativar Áudio / Tela Cheia</span>
+        </button>
+
+        <p class="sub-status" id="subStatus">Conectando na rede local...</p>
+      </div>
+    </div>
+
+    <!-- Painel Lateral Clean do Menu -->
+    <aside class="tv-menu hidden" id="tvMenuPanel" aria-label="Menu da TV">
       <div class="tv-menu-header">
-        <h2>Menu Mirra</h2>
-        <button type="button" class="menu-close-btn" id="btnCloseMenu">Fechar &times;</button>
+        <div class="tv-menu-brand">
+          <img src="/assets/icon.svg" alt="" width="24" height="24" />
+          <h2>Controle da Tela</h2>
+        </div>
+        <button type="button" class="menu-close-btn" id="btnCloseMenu">Fechar</button>
       </div>
 
       <div class="tv-menu-section">
-        <span class="section-label">Dispositivos Identificados</span>
+        <span class="section-label">Dispositivos na Sessão</span>
         <div class="info-box">
           <div>
-            <small>Este Aparelho (Receptor)</small>
+            <small>Receptor</small>
             <strong id="menuSelfDevice">--</strong>
           </div>
           <div>
-            <small>Emissor na Rede (PC)</small>
+            <small>Emissor</small>
             <strong id="menuSenderDevice">--</strong>
           </div>
           <div>
-            <small>Status da Transmissão</small>
-            <strong id="menuStreamInfo">Aguardando</strong>
+            <small>Sinal</small>
+            <strong id="menuStreamInfo">Em espera</strong>
           </div>
         </div>
       </div>
 
       <div class="tv-menu-section">
-        <span class="section-label">Áudio &amp; Imagem</span>
+        <span class="section-label">Áudio &amp; Tela</span>
         <div class="menu-actions-grid">
           <button type="button" class="menu-action-btn" id="btnMenuMute">
             Ativar Som
@@ -76,13 +96,13 @@
       </div>
 
       <div class="tv-menu-section">
-        <span class="section-label">Navegação &amp; Conexão</span>
+        <span class="section-label">Sistema</span>
         <div class="menu-actions-col">
           <button type="button" class="menu-action-btn" id="btnMenuReconnect">
-            Reconectar Vídeo Agora
+            Reconectar Sinal
           </button>
           <a href="/sender" class="menu-action-btn link-btn" id="linkSwitchToSender">
-            Ir para Painel Emissor (PC)
+            Painel do Emissor (PC)
           </a>
         </div>
       </div>
