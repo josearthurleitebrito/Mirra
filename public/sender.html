@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mirra — Emissor PC</title>
+  <link rel="stylesheet" href="/css/sender.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-dot" id="streamDot"></span>
+        <div>
+          <h1>Mirra</h1>
+          <p class="subtitle">Espelhamento local de tela e áudio via WebRTC (LAN)</p>
+        </div>
+      </div>
+
+      <div class="status-group">
+        <div class="status-pill" id="tvStatusPill">
+          <span class="status-indicator" id="tvStatusDot"></span>
+          <span id="tvStatusText">Nenhuma TV conectada</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="alert-banner hidden" id="secureContextWarning">
+      <strong>Atenção:</strong> Para o navegador liberar captura de tela e áudio sem HTTPS, acesse este painel via
+      <a href="http://localhost:3000">http://localhost:3000</a> no próprio PC.
+    </div>
+
+    <div class="alert-banner error hidden" id="errorBanner"></div>
+
+    <section class="grid">
+      <!-- Painel de Captura e Controles -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Transmissão do PC</h2>
+          <span class="stream-badge" id="streamStateBadge">Inativo</span>
+        </div>
+
+        <div class="controls-row">
+          <div class="field">
+            <label for="qualitySelect">Qualidade / Taxa de quadros</label>
+            <select id="qualitySelect">
+              <option value="720p30">720p 30fps (Menor uso de rede)</option>
+              <option value="1080p30" selected>1080p 30fps (Recomendado)</option>
+              <option value="1080p60">1080p 60fps (Alta fluidez)</option>
+            </select>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn btn-primary" id="btnStart">
+              Iniciar Espelhamento
+            </button>
+            <button type="button" class="btn btn-danger hidden" id="btnStop">
+              Parar Transmissão
+            </button>
+          </div>
+        </div>
+
+        <p class="hint">
+          Na janela do navegador, selecione a aba <strong>Tela Cheia &rarr; Monitor 1</strong> e ative
+          <strong>Compartilhar áudio do sistema</strong>.
+        </p>
+
+        <div class="preview-wrapper">
+          <video id="previewVideo" autoplay muted playsinline></video>
+          <div class="preview-placeholder" id="previewPlaceholder">
+            <span>Preview local desativado</span>
+            <small>Inicie o espelhamento para visualizar a captura (sempre mutado no PC)</small>
+          </div>
+          <div class="preview-meta hidden" id="previewMeta">
+            <span id="previewResolution">--</span>
+            <span id="previewAudioStatus">--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel de Acesso da Smart TV -->
+      <aside class="card tv-card">
+        <div class="card-header">
+          <h2>Acesso na Smart TV</h2>
+        </div>
+
+        <p class="tv-instructions">
+          Abra o navegador da sua Smart TV (na mesma rede Wi-Fi) e digite o endereço abaixo ou escaneie o QR Code:
+        </p>
+
+        <div class="url-box">
+          <code id="tvUrlText">Carregando IP...</code>
+          <button type="button" class="btn-copy" id="btnCopyUrl" title="Copiar endereço da TV">
+            Copiar
+          </button>
+        </div>
+
+        <div class="qr-wrapper">
+          <img id="qrCodeImg" alt="QR Code para abrir a rota /tv" class="hidden" />
+          <div id="qrLoading" class="qr-loading">Gerando QR Code...</div>
+        </div>
+
+        <ul class="steps-list">
+          <li>1. Acesse o endereço acima no navegador da TV.</li>
+          <li>2. Clique em <strong>Iniciar Espelhamento</strong> neste PC.</li>
+          <li>3. Na TV, clique no botão central para ativar o áudio e a tela cheia.</li>
+        </ul>
+      </aside>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/sender.js"></script>
+</body>
+</html>
