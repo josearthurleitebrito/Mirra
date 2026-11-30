@@ -260,6 +260,7 @@
   qrModeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       activeQrMode = btn.dataset.qrMode || 'tv';
+      saveSenderPrefs();
       renderQrCardByMode();
     });
   });
@@ -275,10 +276,50 @@
     }
   }
 
+  const SENDER_PREFS_KEY = 'mirra_sender_prefs_v1';
+
+  function saveSenderPrefs() {
+    try {
+      const prefs = {
+        preset: qualitySelect.value,
+        codec: codecSelect.value,
+        audio: audioToggleSelect.value,
+        preview: previewToggleSelect.value,
+        qrMode: activeQrMode
+      };
+      localStorage.setItem(SENDER_PREFS_KEY, JSON.stringify(prefs));
+    } catch (_err) {}
+  }
+
+  function loadSenderPrefs() {
+    try {
+      const raw = localStorage.getItem(SENDER_PREFS_KEY);
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (prefs.preset && QUALITY_PRESETS[prefs.preset]) {
+        syncPresetCardsUi(prefs.preset);
+      }
+      if (prefs.codec && ['h264', 'vp8', 'vp9'].includes(prefs.codec)) {
+        codecSelect.value = prefs.codec;
+      }
+      if (prefs.audio && ['on', 'off'].includes(prefs.audio)) {
+        audioToggleSelect.value = prefs.audio;
+      }
+      if (prefs.preview && ['on', 'off'].includes(prefs.preview)) {
+        previewToggleSelect.value = prefs.preview;
+        updatePreviewVisibility();
+      }
+      if (prefs.qrMode && ['tv', 'remote'].includes(prefs.qrMode)) {
+        activeQrMode = prefs.qrMode;
+      }
+    } catch (_err) {}
+  }
+
   presetCards.forEach((card) => {
     card.addEventListener('click', () => {
       const key = card.dataset.preset;
       syncPresetCardsUi(key);
+      saveSenderPrefs();
       applySelectedQualityLive();
     });
   });
@@ -1399,9 +1440,17 @@
       socket.emit('sender-set-pin-config', { enabled: true, regenerate: true });
     });
   }
-  qualitySelect.addEventListener('change', applySelectedQualityLive);
-  previewToggleSelect.addEventListener('change', updatePreviewVisibility);
+  qualitySelect.addEventListener('change', () => {
+    saveSenderPrefs();
+    applySelectedQualityLive();
+  });
+  audioToggleSelect.addEventListener('change', saveSenderPrefs);
+  previewToggleSelect.addEventListener('change', () => {
+    saveSenderPrefs();
+    updatePreviewVisibility();
+  });
   codecSelect.addEventListener('change', () => {
+    saveSenderPrefs();
     if (!localStream) return;
     for (const tvId of peerConnections.keys()) {
       createOfferForTv(tvId);
@@ -1665,6 +1714,7 @@
     }
   });
 
+  loadSenderPrefs();
   renderLocalDeviceIdentity();
   loadNetworkInfo();
 })();

@@ -146,6 +146,34 @@
     });
   }
 
+  const TV_PREFS_KEY = 'mirra_tv_prefs_v1';
+
+  function saveTvPrefs() {
+    try {
+      localStorage.setItem(
+        TV_PREFS_KEY,
+        JSON.stringify({
+          volumePercent,
+          fitKey: FIT_MODES[fitIndex].key
+        })
+      );
+    } catch (_err) {}
+  }
+
+  function loadTvPrefs() {
+    try {
+      const raw = localStorage.getItem(TV_PREFS_KEY);
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (typeof prefs.volumePercent === 'number') {
+        applyVolumePercent(prefs.volumePercent, false);
+      }
+      if (prefs.fitKey) {
+        applyFitModeByKey(prefs.fitKey, false);
+      }
+    } catch (_err) {}
+  }
+
   function applyFitModeByKey(fitKey, announce = true) {
     const idx = FIT_MODES.findIndex((m) => m.key === fitKey);
     if (idx === -1) return;
@@ -155,6 +183,7 @@
       tvVideo.classList.add(FIT_MODES[fitIndex].cls);
     }
     btnMenuFit.textContent = FIT_MODES[fitIndex].label;
+    saveTvPrefs();
     if (announce) {
       showHudToast(ICON_SCREEN, FIT_MODES[fitIndex].label, false);
     }
@@ -164,6 +193,7 @@
     volumePercent = Math.max(0, Math.min(100, Math.round(nextPercent)));
     tvVideo.volume = volumePercent / 100;
     btnMenuVolume.textContent = `Volume: ${volumePercent}%`;
+    saveTvPrefs();
     if (announce) {
       showHudToast(
         volumePercent === 0 ? ICON_SPEAKER_MUTED : ICON_SPEAKER_ACTIVE,
@@ -888,6 +918,7 @@
   window.addEventListener('mousemove', resetIdleAutoHide);
   window.addEventListener('touchstart', resetIdleAutoHide, { passive: true });
   window.addEventListener('load', () => {
+    loadTvPrefs();
     renderDeviceIdentities();
     focusActivateButton();
   });

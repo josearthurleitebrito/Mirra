@@ -1,0 +1,19 @@
+{
+  "name": "Mirra — Controle Remoto",
+  "short_name": "Mirra",
+  "description": "Controle remoto de sofá para o Mirra (volume, pausa, player do PC e proporção da Smart TV)",
+  "start_url": "/remote",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d10",
+  "theme_color": "#090d10",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
