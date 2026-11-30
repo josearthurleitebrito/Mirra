@@ -83,6 +83,10 @@ function extractClientIPv4(rawAddress) {
 
 app.use(express.static(PUBLIC_DIR));
 
+app.get('/favicon.ico', (_req, res) => {
+  res.status(204).end();
+});
+
 app.get('/api/info', async (_req, res) => {
   try {
     const ip = getLocalIPv4();
