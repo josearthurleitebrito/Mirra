@@ -242,6 +242,7 @@ body {
 }
 
 .oled-wordmark {
+  font-family: var(--m-font-display);
   font-size: clamp(0.95rem, 1.3vw, 1.15rem);
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -335,6 +336,7 @@ body {
 }
 
 .waiting-text {
+  font-family: var(--m-font-display);
   font-size: clamp(1.25rem, 2.5vw, 1.95rem);
   font-weight: 600;
   color: var(--m-text-1);

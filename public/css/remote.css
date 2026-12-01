@@ -43,7 +43,8 @@ body {
 }
 
 .remote-brand h1 {
-  font-size: 0.98rem;
+  font-family: var(--m-font-display);
+  font-size: 1.02rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;

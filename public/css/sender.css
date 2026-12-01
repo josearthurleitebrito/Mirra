@@ -103,10 +103,22 @@ body {
 }
 
 .brand h1 {
-  font-size: 1.14rem;
+  font-family: var(--m-font-display);
+  font-size: 1.18rem;
   font-weight: 600;
   letter-spacing: -0.025em;
   color: var(--m-text-1);
+}
+
+/* Hierarquia Display em todos os Títulos de Destaque */
+.stage-title-group h2,
+.tv-card-heading h2,
+.panel-head h2,
+.share-head-left h2,
+.adv-popover-head strong,
+.subbox-title,
+.preview-placeholder span {
+  font-family: var(--m-font-display);
 }
 
 /* Navegação Central em Pílula Translúcida */
@@ -191,6 +203,11 @@ body {
   padding: 6px 14px;
   font-size: 0.78rem;
   transition: border-color var(--m-ease), background-color var(--m-ease);
+}
+
+#headerLanIp {
+  font-family: var(--m-font-mono);
+  font-size: 0.75rem;
 }
 
 .preset-pill-trigger:hover {
