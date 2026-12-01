@@ -35,15 +35,18 @@
     <!-- Aviso discreto contra espelho infinito em testes locais -->
     <div class="local-mirror-toast hidden" id="localMirrorToast">
       <span>
-        <strong>Aba aberta no mesmo PC:</strong> manter esta tela visível no monitor capturado gera efeito de espelho infinito. Na Smart TV a imagem fica normal.
+        <strong>Aba aberta no mesmo PC:</strong> manter esta tela visível no monitor capturado gera repetição de imagem. Na Smart TV a exibição fica normal.
       </span>
-      <button type="button" class="toast-dismiss" id="btnDismissMirrorToast">Dispensar</button>
+      <button type="button" class="toast-dismiss" id="btnDismissMirrorToast">Fechar</button>
     </div>
 
     <!-- Tela de PIN Opcional (exibida apenas quando ativada no PC) -->
     <div class="overlay waiting-bg hidden" id="pinOverlay">
       <div class="waiting-card pin-card">
-        <img src="/assets/icon.svg" alt="Mirra" class="tv-brand-icon" width="52" height="52" />
+        <div class="oled-brand-lockup">
+          <img src="/assets/icon.svg" alt="Mirra" class="tv-brand-icon" width="54" height="54" />
+          <span class="oled-wordmark">Mirra</span>
+        </div>
         <h2 class="waiting-text">Digite o PIN exibido no PC</h2>
         <p class="sub-status" id="pinStatusText">Sessão protegida na rede local</p>
         <div class="pin-display" id="pinDigitsDisplay">_ _ _ _</div>
@@ -64,10 +67,13 @@
       </div>
     </div>
 
-    <!-- Tela de Espera Clean -->
+    <!-- Tela de Espera OLED com Pulso Suave -->
     <div class="overlay waiting-bg" id="waitingOverlay">
       <div class="waiting-card">
-        <img src="/assets/icon.svg" alt="Mirra" class="tv-brand-icon" width="56" height="56" />
+        <div class="oled-brand-lockup">
+          <img src="/assets/icon.svg" alt="Mirra" class="tv-brand-icon" width="64" height="64" />
+          <span class="oled-wordmark">Mirra</span>
+        </div>
 
         <div class="devices-badges">
           <span class="device-pill" id="tvSelfBadge">Identificando receptor...</span>

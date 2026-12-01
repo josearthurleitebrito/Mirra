@@ -1,6 +1,7 @@
 html,
 body {
   background-color: var(--m-bg);
+  background-image: radial-gradient(ellipse at 50% 0%, rgba(224, 159, 90, 0.085) 0%, transparent 60%);
   color: var(--m-text-1);
   font-family: var(--m-font-sans);
   min-height: 100vh;
@@ -21,9 +22,11 @@ body {
 }
 
 .remote-top {
-  background-color: var(--m-surface-1);
+  background-color: rgba(14, 14, 18, 0.82);
+  backdrop-filter: var(--m-blur);
+  -webkit-backdrop-filter: var(--m-blur);
   border-bottom: 1px solid var(--m-border);
-  padding: 13px 16px;
+  padding: 14px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -41,7 +44,8 @@ body {
 
 .remote-brand h1 {
   font-size: 0.98rem;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 
@@ -60,10 +64,13 @@ body {
 }
 
 .remote-card {
-  background-color: var(--m-surface-1);
+  background-color: var(--m-glass-1);
+  backdrop-filter: var(--m-blur);
+  -webkit-backdrop-filter: var(--m-blur);
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-lg);
-  padding: 16px;
+  box-shadow: var(--m-shadow-card);
+  padding: 18px 16px;
   display: flex;
   flex-direction: column;
   gap: 13px;
