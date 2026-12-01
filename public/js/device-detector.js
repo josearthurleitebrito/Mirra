@@ -8,62 +8,51 @@
     var isEmbeddedWebview =
       !isMirraDesktopApp && /\bElectron\/|\bVSCode\b|\bWebView\b|\bwv\)/i.test(ua);
 
-    // Identificação de Smart TVs
+    // Identificação de Smart TVs e Dispositivos
     var kind = 'pc';
     var deviceName = 'Computador';
     var osName = 'Desktop';
-    var icon = 'pc';
 
     if (/Tizen|SMART-TV|SmartTV|Maple/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Samsung Smart TV';
       osName = 'Tizen OS';
-      icon = 'tv';
     } else if (/Web0S|webOS|NetCast|LG Browser|LGE/i.test(ua)) {
       kind = 'tv';
       deviceName = 'LG Smart TV';
       osName = 'webOS';
-      icon = 'tv';
     } else if (/BRAVIA/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Sony Bravia Smart TV';
       osName = 'Android TV';
-      icon = 'tv';
     } else if (/AFT[A-Z0-9]+|Fire TV/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Amazon Fire TV';
       osName = 'Fire OS';
-      icon = 'tv';
     } else if (/VIDAA|Hisense/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Smart TV VIDAA';
       osName = 'VIDAA OS';
-      icon = 'tv';
     } else if (/PhilipsTV|PHTV/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Philips Smart TV';
       osName = 'Smart TV';
-      icon = 'tv';
     } else if (/Roku/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Roku TV';
       osName = 'Roku OS';
-      icon = 'tv';
     } else if (/Android TV|GoogleTV|MIBOX|CrKey|HbbTV|CE-HTML|Viera|WhaleTV|TV Safari/i.test(ua)) {
       kind = 'tv';
       deviceName = 'Smart TV';
       osName = /Android/i.test(ua) ? 'Android TV / Google TV' : 'Sistema de TV';
-      icon = 'tv';
     } else if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && maxTouch > 1)) {
       kind = 'tablet';
       deviceName = 'iPad';
       osName = 'iPadOS';
-      icon = 'mobile';
     } else if (/iPhone|iPod/i.test(ua)) {
       kind = 'mobile';
       deviceName = 'iPhone';
       osName = 'iOS';
-      icon = 'mobile';
     } else if (/Android/i.test(ua)) {
       if (/Mobile/i.test(ua)) {
         kind = 'mobile';
@@ -73,27 +62,22 @@
         deviceName = 'Tablet / TV Box Android';
       }
       osName = 'Android';
-      icon = 'mobile';
     } else if (/Windows/i.test(ua) || /Win/i.test(platform)) {
       kind = 'pc';
       deviceName = 'PC Windows';
       osName = 'Windows';
-      icon = 'pc';
     } else if (/Macintosh|Mac OS X/i.test(ua) || /Mac/i.test(platform)) {
       kind = 'pc';
       deviceName = 'Mac';
       osName = 'macOS';
-      icon = 'pc';
     } else if (/CrOS/i.test(ua)) {
       kind = 'pc';
       deviceName = 'Chromebook';
       osName = 'ChromeOS';
-      icon = 'pc';
     } else if (/Linux/i.test(ua) || /Linux/i.test(platform)) {
       kind = 'pc';
       deviceName = 'PC Linux';
       osName = 'Linux';
-      icon = 'pc';
     }
 
     // Identificação do Navegador
@@ -137,23 +121,18 @@
     var screenHeight = (window.screen && window.screen.height) || window.innerHeight || 0;
     var resolution = screenWidth && screenHeight ? screenWidth + 'x' + screenHeight : 'Desconhecida';
 
-    var recommendedRole = kind === 'pc' && isLocalhost ? 'sender' : 'tv';
-
     return {
       kind: kind,
-      icon: icon,
       deviceName: deviceName,
       osName: osName,
       browser: browser,
-      label: deviceName + ' • ' + browser,
       resolution: resolution,
       isLocalhost: isLocalhost,
       isSecureContext: isSecure,
       isEmbeddedWebview: isEmbeddedWebview,
       canCaptureScreen: canCaptureScreen,
       canCaptureSystemAudio: canCaptureSystemAudio,
-      hasWebRTC: hasWebRTC,
-      recommendedRole: recommendedRole
+      hasWebRTC: hasWebRTC
     };
   }
 

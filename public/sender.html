@@ -95,17 +95,7 @@
 
       <div class="alert-banner error hidden" id="errorBanner"></div>
 
-      <!-- Elementos ocultos de sincronia de estado -->
-      <div class="hidden" aria-hidden="true">
-        <span id="localDeviceTitle"></span>
-        <span id="localDeviceMeta"></span>
-        <span id="remoteDeviceMeta"></span>
-        <span id="tvBridgeIcon"></span>
-        <span id="bridgeConnector"></span>
-        <span id="streamStateBadge">Standby</span>
-      </div>
-
-      <!-- ABA 1: TRANSMITIR (Layout 2 Colunas Atual + Palco e Barra Flutuante da Proposta 2) -->
+      <!-- ABA 1: TRANSMITIR -->
       <section class="tab-panel active" id="tab-transmitir">
         <div class="cinema-layout">
           <!-- Coluna Principal: Palco Imersivo em Vidro + Dock Flutuante Estilo Player -->
@@ -282,12 +272,9 @@
             </div>
 
             <div class="url-pill-box">
-              <span class="sr-only" id="qrUrlLabel">Endereço local</span>
-              <code id="tvUrlText">Carregando...</code>
+              <code id="tvUrlText" aria-label="Endereço local">Carregando...</code>
               <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
             </div>
-
-            <ol class="sr-only" id="qrStepsList"></ol>
 
             <button type="button" class="tv-connection-footer" id="receiverSummaryChip" title="Ver dispositivos conectados">
               <span class="footer-tv-name" id="remoteDeviceTitle">Smart TV</span>
@@ -444,7 +431,7 @@
             <img src="/assets/icon.svg" alt="" width="32" height="32" />
             <div>
               <h2 id="sharePickerTitle">Escolha o que compartilhar na Smart TV</h2>
-              <p id="sharePickerSubtitle">Selecione uma tela inteira, janela ou navegador na sua rede local</p>
+              <p>Selecione uma tela inteira, janela ou navegador na sua rede local</p>
             </div>
           </div>
 

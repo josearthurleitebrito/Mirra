@@ -65,7 +65,6 @@
     deviceName: 'Computador',
     osName: 'Desktop',
     browser: 'Navegador Web',
-    label: 'Computador • Navegador Web',
     resolution: `${window.innerWidth}x${window.innerHeight}`,
     isLocalhost: location.hostname === 'localhost',
     isSecureContext: Boolean(window.isSecureContext),
@@ -103,14 +102,9 @@
   const btnCloseSameMachineWarning = document.getElementById('btnCloseSameMachineWarning');
   const errorBanner = document.getElementById('errorBanner');
 
-  // Ponte de Dispositivos
-  const localDeviceTitle = document.getElementById('localDeviceTitle');
-  const localDeviceMeta = document.getElementById('localDeviceMeta');
+  // Rodapé de Status da TV Conectada
   const remoteDeviceTitle = document.getElementById('remoteDeviceTitle');
-  const remoteDeviceMeta = document.getElementById('remoteDeviceMeta');
   const tvStatusDot = document.getElementById('tvStatusDot');
-  const tvBridgeIcon = document.getElementById('tvBridgeIcon');
-  const bridgeConnector = document.getElementById('bridgeConnector');
   const connectorLabel = document.getElementById('connectorLabel');
 
   // Controles de Transmissão e TV
@@ -143,13 +137,10 @@
   const telRtt = document.getElementById('telRtt');
   const telCodec = document.getElementById('telCodec');
   const streamDot = document.getElementById('streamDot');
-  const streamStateBadge = document.getElementById('streamStateBadge');
 
   // Rede, QR Code & Segurança PIN
   const qrCardTitle = document.getElementById('qrCardTitle');
   const qrCardSub = document.getElementById('qrCardSub');
-  const qrUrlLabel = document.getElementById('qrUrlLabel');
-  const qrStepsList = document.getElementById('qrStepsList');
   const qrModeBtns = document.querySelectorAll('.qr-mode-btn[data-qr-mode]');
   const tvUrlText = document.getElementById('tvUrlText');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
@@ -239,29 +230,17 @@
     if (activeQrMode === 'remote') {
       qrCardTitle.textContent = 'Controle no Celular';
       qrCardSub.textContent = 'Controle volume, pausa e zoom direto do sofá';
-      qrUrlLabel.textContent = 'Endereço do controle remoto';
       tvUrlText.textContent = currentNetworkData.remoteUrl;
       if (currentNetworkData.remoteQrCodeDataUrl) {
         qrCodeImg.src = currentNetworkData.remoteQrCodeDataUrl;
       }
-      qrStepsList.innerHTML = `
-        <li><span>01</span><div>Escaneie o QR Code com a câmera do celular.</div></li>
-        <li><span>02</span><div>Ajuste volume, mudo, pausa e corte 21:9 do sofá.</div></li>
-        <li><span>03</span><div>Altere a qualidade ou encerre a sessão à distância.</div></li>
-      `;
     } else {
       qrCardTitle.textContent = 'Conectar Smart TV';
       qrCardSub.textContent = 'Acesso direto pelo navegador da TV';
-      qrUrlLabel.textContent = 'Endereço na mesma rede Wi-Fi';
       tvUrlText.textContent = currentNetworkData.tvUrl;
       if (currentNetworkData.qrCodeDataUrl) {
         qrCodeImg.src = currentNetworkData.qrCodeDataUrl;
       }
-      qrStepsList.innerHTML = `
-        <li><span>01</span><div>Abra o endereço acima no navegador da TV.</div></li>
-        <li><span>02</span><div>Clique em <strong>Iniciar Espelhamento</strong> neste PC.</div></li>
-        <li><span>03</span><div>Confirme com <strong>OK</strong> no controle da TV para áudio e tela cheia.</div></li>
-      `;
     }
   }
 
@@ -428,10 +407,6 @@
   }
 
   function renderLocalDeviceIdentity() {
-    localDeviceTitle.textContent = `${myDevice.deviceName} • ${myDevice.browser}`;
-    const hostLabel = hostName ? `${hostName} • ` : '';
-    localDeviceMeta.textContent = `${hostLabel}Tela ${myDevice.resolution}`;
-
     if (hostName) {
       hostSubtitle.textContent = `Tela e som de ${hostName} na sua TV, sem cabos`;
     }
@@ -589,18 +564,15 @@
 
     if (count === 0) {
       tvStatusDot.classList.remove('connected');
-      if (tvBridgeIcon) tvBridgeIcon.classList.remove('connected');
       remoteDeviceTitle.textContent = 'Smart TV';
-      remoteDeviceMeta.textContent = 'Abra o link ao lado na TV ou escaneie o QR';
       receiversList.innerHTML =
         '<p class="empty-state">Nenhuma TV conectada ainda. Abra o link na sua Smart TV para ela aparecer aqui automaticamente.</p>';
-      updateBridgeConnector();
+      updateConnectionStateLabel();
       updateTvQuickBarVisibility();
       return;
     }
 
     tvStatusDot.classList.add('connected');
-    if (tvBridgeIcon) tvBridgeIcon.classList.add('connected');
     const primary = connectedReceivers[0];
     if (typeof primary.tvMuted === 'boolean') isRemoteTvMuted = primary.tvMuted;
     if (typeof primary.volume === 'number') remoteTvVolume = primary.volume;
@@ -615,10 +587,7 @@
 
     remoteDeviceTitle.textContent =
       count === 1 ? primaryName : `${primaryName} (+${count - 1})`;
-    remoteDeviceMeta.textContent = `${primary.ip || 'Rede local'} • ${
-      primary.audioReady ? 'Som e tela liberados' : 'Toque em OK na TV p/ som'
-    }`;
-    updateBridgeConnector();
+    updateConnectionStateLabel();
 
     receiversList.innerHTML = connectedReceivers
       .map((tv) => {
@@ -647,10 +616,10 @@
               </div>
             </div>
             <div class="receiver-actions">
-              <button type="button" class="btn btn-secondary btn-sm" data-action="refresh" data-tv-id="${escapeHtml(tv.id)}">
+              <button type="button" class="btn btn-secondary" data-action="refresh" data-tv-id="${escapeHtml(tv.id)}">
                 Reconectar Vídeo
               </button>
-              <button type="button" class="btn btn-danger btn-sm" data-action="disconnect" data-tv-id="${escapeHtml(tv.id)}">
+              <button type="button" class="btn btn-danger" data-action="disconnect" data-tv-id="${escapeHtml(tv.id)}">
                 Desconectar
               </button>
             </div>
@@ -660,24 +629,20 @@
       .join('');
   }
 
-  function updateBridgeConnector() {
+  function updateConnectionStateLabel() {
+    if (!connectorLabel) return;
     const isLive = Boolean(localStream);
     const hasTv = connectedReceivers.length > 0;
-    if (bridgeConnector) {
-      bridgeConnector.classList.toggle('live', isLive && hasTv);
-    }
 
-    if (connectorLabel) {
-      connectorLabel.classList.toggle('is-online', hasTv);
-      if (isLive && hasTv) {
-        connectorLabel.textContent = 'Transmitindo';
-      } else if (hasTv) {
-        connectorLabel.textContent = 'Conectada';
-      } else if (isLive) {
-        connectorLabel.textContent = 'Capturando';
-      } else {
-        connectorLabel.textContent = 'Aguardando';
-      }
+    connectorLabel.classList.toggle('is-online', hasTv);
+    if (isLive && hasTv) {
+      connectorLabel.textContent = 'Transmitindo';
+    } else if (hasTv) {
+      connectorLabel.textContent = 'Conectada';
+    } else if (isLive) {
+      connectorLabel.textContent = 'Capturando';
+    } else {
+      connectorLabel.textContent = 'Aguardando';
     }
   }
 
@@ -729,8 +694,6 @@
       dockIdleStatus.classList.toggle('hidden', isStreaming);
     }
     streamDot.classList.toggle('live', isStreaming);
-    streamStateBadge.textContent = isStreaming ? 'Transmitindo ao vivo' : 'Standby';
-    streamStateBadge.classList.toggle('active', isStreaming);
 
     if (!isStreaming) {
       if (telFps) telFps.textContent = '--';
@@ -740,13 +703,13 @@
       previewPlaceholder.classList.remove('hidden');
       previewPlaceholder.querySelector('span').textContent = 'Palco pronto para espelhamento';
       previewPlaceholder.querySelector('small').innerHTML =
-        'Clique em <strong>Transmitir para TV</strong>, escolha <em>Monitor 1</em> e ative o áudio do sistema';
+        'Clique em <strong>Transmitir para TV</strong>, escolha <em>Monitor 1</em> e marque o áudio do sistema';
     } else {
       updateRemoteMuteButtonUi();
       updatePreviewVisibility();
     }
 
-    updateBridgeConnector();
+    updateConnectionStateLabel();
     updateTvQuickBarVisibility();
   }
 

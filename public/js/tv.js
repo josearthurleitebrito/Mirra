@@ -21,7 +21,6 @@
         deviceName: 'Smart TV / Receptor',
         osName: 'TV',
         browser: 'Navegador',
-        label: 'Receptor Web',
         isLocalhost: location.hostname === 'localhost' || location.hostname === '127.0.0.1',
         resolution: `${window.innerWidth}x${window.innerHeight}`
       };
@@ -369,7 +368,6 @@
   }
 
   function toggleFullscreen() {
-    const docEl = document.documentElement;
     const isFullscreen =
       document.fullscreenElement ||
       document.webkitFullscreenElement ||
@@ -427,10 +425,7 @@
     if (isStreamActive) {
       waitingOverlay.classList.remove('waiting-bg');
 
-      if (audioUnlockedByUser && !tvVideo.muted) {
-        waitingOverlay.classList.add('hidden');
-      } else if (audioUnlockedByUser && tvVideo.muted) {
-        // Silenciado propositalmente pelo usuário/controle remoto: mantém vídeo limpo sem bloquear a tela!
+      if (audioUnlockedByUser) {
         waitingOverlay.classList.add('hidden');
       } else {
         waitingOverlay.classList.remove('hidden');
