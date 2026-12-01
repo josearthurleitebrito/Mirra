@@ -14,6 +14,6 @@
   <circle cx="31.3" cy="13" r="3" fill="#E09F5A"/>
   <rect x="16" y="31.5" width="10" height="2.1" rx="1" fill="#F5F5F7"/>
 
-  <!-- Tipografia Neo-Grotesca Limpa -->
-  <text x="51" y="29" fill="#F5F5F7" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.6">Mirra</text>
+  <!-- Tipografia Oficial Space Grotesk -->
+  <text x="51" y="29" fill="#F5F5F7" font-family="'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.6">Mirra</text>
 </svg>
