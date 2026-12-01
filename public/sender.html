@@ -435,6 +435,92 @@
         </div>
       </section>
     </main>
+
+    <!-- MODAL PRÓPRIO DE SELEÇÃO DE COMPARTILHAMENTO (Substitui o seletor do navegador no App Mirra) -->
+    <div class="share-modal-backdrop hidden" id="sharePickerModal" role="dialog" aria-modal="true" aria-labelledby="sharePickerTitle">
+      <div class="share-modal-dialog">
+        <div class="share-modal-head">
+          <div class="share-head-left">
+            <img src="/assets/icon.svg" alt="" width="32" height="32" />
+            <div>
+              <h2 id="sharePickerTitle">Escolha o que compartilhar na Smart TV</h2>
+              <p id="sharePickerSubtitle">Selecione uma tela inteira, janela ou navegador na sua rede local</p>
+            </div>
+          </div>
+
+          <div class="share-head-actions">
+            <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnRefreshSources" title="Atualizar miniaturas">
+              Atualizar
+            </button>
+            <button type="button" class="adv-close-btn" id="btnCloseShareModal" aria-label="Fechar seletor">&times;</button>
+          </div>
+        </div>
+
+        <!-- Aviso exibido apenas quando aberto em aba comum do Chrome/Edge em vez do App Mirra -->
+        <div class="share-browser-callout hidden" id="shareBrowserCallout">
+          <div>
+            <strong>Aberto no navegador web</strong>
+            <span>Para ver miniaturas ao vivo e transmitir direto sem o popup do Chrome, abra no App Desktop do Mirra.</span>
+          </div>
+          <button type="button" class="m-btn m-btn-primary m-btn-sm" id="btnLaunchDesktopFromPicker">
+            Abrir App Mirra
+          </button>
+        </div>
+
+        <!-- Barra de Abas (Mesmas opções do navegador: Tela inteira, Janela, Navegador / Guias) -->
+        <div class="share-tabs-bar">
+          <div class="share-tabs" role="tablist" aria-label="Tipo de captura">
+            <button type="button" class="share-tab active" data-picker-tab="screen" role="tab" aria-selected="true">
+              <span>Tela inteira</span>
+              <b class="share-tab-badge" id="badgeCountScreen">0</b>
+            </button>
+            <button type="button" class="share-tab" data-picker-tab="window" role="tab" aria-selected="false">
+              <span>Janela</span>
+              <b class="share-tab-badge" id="badgeCountWindow">0</b>
+            </button>
+            <button type="button" class="share-tab" data-picker-tab="browser" role="tab" aria-selected="false">
+              <span>Navegador / Guias</span>
+              <b class="share-tab-badge" id="badgeCountBrowser">0</b>
+            </button>
+          </div>
+
+          <input
+            type="search"
+            class="share-search-input hidden"
+            id="shareSearchInput"
+            placeholder="Filtrar janela ou guia..."
+            aria-label="Filtrar janelas"
+          />
+        </div>
+
+        <!-- Grade de Miniaturas ao Vivo -->
+        <div class="share-sources-grid" id="shareSourcesGrid" role="listbox" aria-label="Fontes disponíveis"></div>
+
+        <!-- Rodapé com Chave de Áudio do Sistema + Botões -->
+        <div class="share-modal-foot">
+          <label class="share-audio-toggle" for="pickerAudioCheckbox">
+            <span class="share-audio-info">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <span>
+                <strong>Compartilhar com áudio do sistema</strong>
+                <small>Transmite o som estéreo do Windows direto para a TV</small>
+              </span>
+            </span>
+            <input type="checkbox" id="pickerAudioCheckbox" checked />
+            <span class="share-switch-track" aria-hidden="true"><span class="share-switch-thumb"></span></span>
+          </label>
+
+          <div class="share-foot-btns">
+            <button type="button" class="m-btn m-btn-secondary" id="btnCancelSharePicker">
+              Cancelar
+            </button>
+            <button type="button" class="m-btn m-btn-primary" id="btnConfirmSharePicker">
+              Compartilhar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

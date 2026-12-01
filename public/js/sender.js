@@ -1249,15 +1249,408 @@
     } catch (_err2) {}
   }
 
+  // Modal Próprio de Seleção de Compartilhamento (Mirra Share Picker)
+  const isMirraDesktop = Boolean(window.mirraDesktop && window.mirraDesktop.isDesktopApp);
+  const sharePickerModal = document.getElementById('sharePickerModal');
+  const btnRefreshSources = document.getElementById('btnRefreshSources');
+  const btnCloseShareModal = document.getElementById('btnCloseShareModal');
+  const shareBrowserCallout = document.getElementById('shareBrowserCallout');
+  const btnLaunchDesktopFromPicker = document.getElementById('btnLaunchDesktopFromPicker');
+  const shareTabBtns = document.querySelectorAll('.share-tab[data-picker-tab]');
+  const badgeCountScreen = document.getElementById('badgeCountScreen');
+  const badgeCountWindow = document.getElementById('badgeCountWindow');
+  const badgeCountBrowser = document.getElementById('badgeCountBrowser');
+  const shareSearchInput = document.getElementById('shareSearchInput');
+  const shareSourcesGrid = document.getElementById('shareSourcesGrid');
+  const pickerAudioCheckbox = document.getElementById('pickerAudioCheckbox');
+  const btnCancelSharePicker = document.getElementById('btnCancelSharePicker');
+  const btnConfirmSharePicker = document.getElementById('btnConfirmSharePicker');
+
+  let activePickerTab = 'screen';
+  let pickerSourcesCache = { screens: [], windows: [], browsers: [] };
+  let selectedSourceId = null;
+  let pickerResolveFn = null;
+  let pickerRejectFn = null;
+  let pickerRefreshTimer = null;
+
+  const BROWSER_FALLBACK_MODES = {
+    screen: [
+      {
+        id: 'browser-mode:monitor',
+        title: 'Tela Inteira (Monitor)',
+        meta: 'Compartilha toda a área de trabalho com áudio estéreo',
+        surface: 'monitor'
+      }
+    ],
+    window: [
+      {
+        id: 'browser-mode:window',
+        title: 'Janela de Aplicativo',
+        meta: 'Compartilha apenas um programa ou jogo aberto',
+        surface: 'window'
+      }
+    ],
+    browser: [
+      {
+        id: 'browser-mode:browser',
+        title: 'Guia do Navegador',
+        meta: 'Compartilha uma aba específica com som isolado',
+        surface: 'browser'
+      }
+    ]
+  };
+
+  function getActiveTabItems() {
+    if (!isMirraDesktop) {
+      return BROWSER_FALLBACK_MODES[activePickerTab] || BROWSER_FALLBACK_MODES.screen;
+    }
+    const rawList =
+      activePickerTab === 'window'
+        ? pickerSourcesCache.windows
+        : activePickerTab === 'browser'
+        ? pickerSourcesCache.browsers
+        : pickerSourcesCache.screens;
+
+    const query = shareSearchInput ? shareSearchInput.value.trim().toLowerCase() : '';
+    if (!query || activePickerTab === 'screen') return rawList || [];
+    return (rawList || []).filter(
+      (item) =>
+        (item.title && item.title.toLowerCase().includes(query)) ||
+        (item.meta && item.meta.toLowerCase().includes(query))
+    );
+  }
+
+  function renderSharePickerGrid(inPlaceThumbUpdateOnly = false) {
+    if (!shareSourcesGrid) return;
+
+    if (isMirraDesktop) {
+      if (badgeCountScreen) badgeCountScreen.textContent = String(pickerSourcesCache.screens.length);
+      if (badgeCountWindow) badgeCountWindow.textContent = String(pickerSourcesCache.windows.length);
+      if (badgeCountBrowser) badgeCountBrowser.textContent = String(pickerSourcesCache.browsers.length);
+    } else {
+      if (badgeCountScreen) badgeCountScreen.textContent = '1';
+      if (badgeCountWindow) badgeCountWindow.textContent = '1';
+      if (badgeCountBrowser) badgeCountBrowser.textContent = '1';
+    }
+
+    if (shareSearchInput) {
+      shareSearchInput.classList.toggle('hidden', !isMirraDesktop || activePickerTab === 'screen');
+    }
+
+    const items = getActiveTabItems();
+
+    if (!items.some((it) => it.id === selectedSourceId)) {
+      selectedSourceId = items.length > 0 ? items[0].id : null;
+    }
+
+    if (btnConfirmSharePicker) {
+      btnConfirmSharePicker.disabled = !selectedSourceId;
+    }
+
+    if (items.length === 0) {
+      const emptyMsg =
+        activePickerTab === 'browser'
+          ? 'Nenhuma janela de navegador detectada no momento. Abra o Chrome/Edge ou escolha "Tela inteira".'
+          : activePickerTab === 'window'
+          ? 'Nenhuma janela encontrada com esse filtro.'
+          : 'Nenhuma tela detectada.';
+      shareSourcesGrid.innerHTML = `<div class="share-empty-box">${escapeHtml(emptyMsg)}</div>`;
+      return;
+    }
+
+    if (inPlaceThumbUpdateOnly && isMirraDesktop) {
+      const existingCards = shareSourcesGrid.querySelectorAll('.share-source-card[data-source-id]');
+      if (existingCards.length === items.length) {
+        let sameOrder = true;
+        existingCards.forEach((card, idx) => {
+          if (card.dataset.sourceId !== items[idx].id) sameOrder = false;
+        });
+        if (sameOrder) {
+          existingCards.forEach((card, idx) => {
+            const img = card.querySelector('.share-thumb-img');
+            if (img && items[idx].thumbnail) img.src = items[idx].thumbnail;
+          });
+          return;
+        }
+      }
+    }
+
+    shareSourcesGrid.innerHTML = items
+      .map((item) => {
+        const isSelected = item.id === selectedSourceId;
+        const thumbHtml = item.thumbnail
+          ? `<img class="share-thumb-img" src="${item.thumbnail}" alt="" />`
+          : `<div class="share-thumb-icon-fallback">
+               <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+             </div>`;
+        const iconHtml = item.appIcon
+          ? `<img class="share-app-icon" src="${item.appIcon}" alt="" />`
+          : '';
+
+        return `
+          <button
+            type="button"
+            class="share-source-card${isSelected ? ' selected' : ''}"
+            data-source-id="${escapeHtml(item.id)}"
+            data-surface="${escapeHtml(item.surface || '')}"
+            role="option"
+            aria-selected="${isSelected ? 'true' : 'false'}"
+          >
+            <div class="share-thumb-box">
+              ${thumbHtml}
+              <span class="share-selected-pill">Selecionado</span>
+            </div>
+            <div class="share-source-meta">
+              ${iconHtml}
+              <div class="share-source-texts">
+                <strong>${escapeHtml(item.title)}</strong>
+                <small>${escapeHtml(item.meta || '')}</small>
+              </div>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  async function refreshSharePickerSources(inPlace = false) {
+    if (!isMirraDesktop || !window.mirraDesktop.getCaptureSources) {
+      renderSharePickerGrid(false);
+      return;
+    }
+    try {
+      const data = await window.mirraDesktop.getCaptureSources();
+      pickerSourcesCache = {
+        screens: Array.isArray(data.screens) ? data.screens : [],
+        windows: Array.isArray(data.windows) ? data.windows : [],
+        browsers: Array.isArray(data.browsers) ? data.browsers : []
+      };
+      renderSharePickerGrid(inPlace);
+    } catch (_err) {
+      renderSharePickerGrid(false);
+    }
+  }
+
+  function closeSharePickerModal() {
+    if (pickerRefreshTimer) {
+      clearInterval(pickerRefreshTimer);
+      pickerRefreshTimer = null;
+    }
+    if (sharePickerModal) {
+      sharePickerModal.classList.add('hidden');
+    }
+  }
+
+  function cancelSharePicker() {
+    const reject = pickerRejectFn;
+    pickerResolveFn = null;
+    pickerRejectFn = null;
+    closeSharePickerModal();
+    if (reject) {
+      const cancelErr = new Error('Seleção cancelada pelo usuário');
+      cancelErr.name = 'PickerCancelledError';
+      reject(cancelErr);
+    }
+  }
+
+  function confirmSharePickerSelection() {
+    if (!selectedSourceId) return;
+    const resolve = pickerResolveFn;
+    pickerResolveFn = null;
+    pickerRejectFn = null;
+
+    const includeAudio = pickerAudioCheckbox ? Boolean(pickerAudioCheckbox.checked) : true;
+    audioToggleSelect.value = includeAudio ? 'on' : 'off';
+    saveSenderPrefs();
+
+    const items = getActiveTabItems();
+    const chosenItem = items.find((it) => it.id === selectedSourceId) || items[0];
+
+    closeSharePickerModal();
+
+    if (resolve) {
+      resolve({
+        mode: isMirraDesktop ? 'electron' : 'browser',
+        sourceId: selectedSourceId,
+        displaySurface: (chosenItem && chosenItem.surface) || 'monitor',
+        includeAudio
+      });
+    }
+  }
+
+  function openCustomSharePicker(defaultWantAudio) {
+    if (!sharePickerModal) {
+      return Promise.resolve({
+        mode: 'browser',
+        displaySurface: 'monitor',
+        includeAudio: defaultWantAudio
+      });
+    }
+
+    return new Promise((resolve, reject) => {
+      pickerResolveFn = resolve;
+      pickerRejectFn = reject;
+
+      if (pickerAudioCheckbox) {
+        pickerAudioCheckbox.checked = Boolean(defaultWantAudio);
+      }
+
+      if (shareBrowserCallout) {
+        shareBrowserCallout.classList.toggle('hidden', isMirraDesktop);
+      }
+      if (btnRefreshSources) {
+        btnRefreshSources.classList.toggle('hidden', !isMirraDesktop);
+      }
+
+      activePickerTab = 'screen';
+      shareTabBtns.forEach((btn) => {
+        const active = btn.dataset.pickerTab === 'screen';
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      if (shareSearchInput) shareSearchInput.value = '';
+
+      sharePickerModal.classList.remove('hidden');
+      if (isMirraDesktop && shareSourcesGrid && pickerSourcesCache.screens.length === 0) {
+        shareSourcesGrid.innerHTML =
+          '<div class="share-empty-box">Carregando miniaturas ao vivo das suas telas e janelas...</div>';
+        if (btnConfirmSharePicker) btnConfirmSharePicker.disabled = true;
+      }
+      refreshSharePickerSources(false);
+
+      if (isMirraDesktop) {
+        pickerRefreshTimer = setInterval(() => {
+          refreshSharePickerSources(true);
+        }, 2500);
+      }
+    });
+  }
+
+  shareTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activePickerTab = btn.dataset.pickerTab || 'screen';
+      shareTabBtns.forEach((b) => {
+        const isAct = b === btn;
+        b.classList.toggle('active', isAct);
+        b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+      renderSharePickerGrid(false);
+    });
+  });
+
+  if (shareSearchInput) {
+    shareSearchInput.addEventListener('input', () => renderSharePickerGrid(false));
+  }
+
+  if (shareSourcesGrid) {
+    shareSourcesGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('.share-source-card[data-source-id]');
+      if (!card) return;
+      selectedSourceId = card.dataset.sourceId;
+      shareSourcesGrid.querySelectorAll('.share-source-card').forEach((c) => {
+        const isSel = c === card;
+        c.classList.toggle('selected', isSel);
+        c.setAttribute('aria-selected', isSel ? 'true' : 'false');
+      });
+      if (btnConfirmSharePicker) btnConfirmSharePicker.disabled = false;
+    });
+
+    shareSourcesGrid.addEventListener('dblclick', (e) => {
+      const card = e.target.closest('.share-source-card[data-source-id]');
+      if (!card) return;
+      selectedSourceId = card.dataset.sourceId;
+      confirmSharePickerSelection();
+    });
+  }
+
+  if (btnRefreshSources) {
+    btnRefreshSources.addEventListener('click', () => refreshSharePickerSources(false));
+  }
+  if (btnCloseShareModal) {
+    btnCloseShareModal.addEventListener('click', cancelSharePicker);
+  }
+  if (btnCancelSharePicker) {
+    btnCancelSharePicker.addEventListener('click', cancelSharePicker);
+  }
+  if (btnConfirmSharePicker) {
+    btnConfirmSharePicker.addEventListener('click', confirmSharePickerSelection);
+  }
+  if (sharePickerModal) {
+    sharePickerModal.addEventListener('click', (e) => {
+      if (e.target === sharePickerModal) cancelSharePicker();
+    });
+  }
+
+  if (btnLaunchDesktopFromPicker) {
+    btnLaunchDesktopFromPicker.addEventListener('click', async () => {
+      btnLaunchDesktopFromPicker.disabled = true;
+      const prev = btnLaunchDesktopFromPicker.textContent;
+      btnLaunchDesktopFromPicker.textContent = 'Abrindo App Mirra...';
+      try {
+        await fetch('/api/open-desktop-app', { method: 'POST' });
+        cancelSharePicker();
+      } catch (_err) {
+        btnLaunchDesktopFromPicker.disabled = false;
+        btnLaunchDesktopFromPicker.textContent = prev;
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!sharePickerModal || sharePickerModal.classList.contains('hidden')) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelSharePicker();
+    } else if (e.key === 'Enter' && document.activeElement !== shareSearchInput) {
+      e.preventDefault();
+      confirmSharePickerSelection();
+    }
+  });
+
   async function requestDisplayStreamWithFallback(preset, wantAudio) {
+    const choice = await openCustomSharePicker(wantAudio);
+    const finalAudio = Boolean(choice.includeAudio);
+
+    // Fluxo Nativo App Mirra Desktop (Electron): zero popup do Chrome
+    if (choice.mode === 'electron' && window.mirraDesktop && window.mirraDesktop.selectCaptureSource) {
+      await window.mirraDesktop.selectCaptureSource({
+        sourceId: choice.sourceId,
+        includeAudio: finalAudio
+      });
+
+      const audioConstraints = finalAudio
+        ? {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            channelCount: 2,
+            sampleRate: 48000
+          }
+        : false;
+
+      try {
+        return await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: audioConstraints
+        });
+      } catch (err) {
+        if (finalAudio) {
+          return await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        }
+        throw err;
+      }
+    }
+
+    // Fallback caso o usuário decida continuar em uma aba comum do navegador
+    const surfaceHint = choice.displaySurface || 'monitor';
     const primaryConstraints = {
       video: {
         width: { ideal: preset.width, max: preset.width },
         height: { ideal: preset.height, max: preset.height },
         frameRate: { ideal: preset.frameRate, max: preset.frameRate },
-        displaySurface: 'monitor'
+        displaySurface: surfaceHint
       },
-      audio: wantAudio
+      audio: finalAudio
         ? {
             echoCancellation: false,
             noiseSuppression: false,
@@ -1270,7 +1663,7 @@
       surfaceSwitching: 'include'
     };
 
-    if (wantAudio) {
+    if (finalAudio) {
       primaryConstraints.systemAudio = 'include';
     }
 
@@ -1281,11 +1674,11 @@
       try {
         return await navigator.mediaDevices.getDisplayMedia({
           video: true,
-          audio: wantAudio
+          audio: finalAudio
         });
       } catch (err2) {
         if (err2 && err2.name === 'NotAllowedError') throw err2;
-        if (wantAudio) {
+        if (finalAudio) {
           return await navigator.mediaDevices.getDisplayMedia({ video: true });
         }
         throw err2;
@@ -1338,8 +1731,8 @@
         hasAudio: localStream.getAudioTracks().length > 0
       });
     } catch (err) {
-      if (err && err.name === 'NotAllowedError') {
-        showError('Captura cancelada na janela de seleção.');
+      if (err && (err.name === 'PickerCancelledError' || err.name === 'NotAllowedError')) {
+        return;
       } else if (err && err.name === 'NotSupportedError') {
         myDevice.isEmbeddedWebview = true;
         myDevice.canCaptureScreen = false;
@@ -1416,7 +1809,7 @@
       updatePreviewVisibility();
     } catch (err) {
       // Se o usuário apenas cancelou a escolha de nova janela, mantém a transmissão atual intacta
-      if (err && err.name === 'NotAllowedError') {
+      if (err && (err.name === 'PickerCancelledError' || err.name === 'NotAllowedError')) {
         return;
       }
       showError(`Não foi possível trocar a fonte de captura: ${err.message || err}`);
