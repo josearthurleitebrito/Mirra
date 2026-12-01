@@ -10,13 +10,16 @@
   <style>
     body {
       background-color: var(--m-bg);
+      background-image: radial-gradient(ellipse at 50% 0%, rgba(224, 159, 90, 0.08) 0%, transparent 65%);
       color: var(--m-text-1);
       font-family: var(--m-font-sans);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
     .kit-top {
-      background-color: var(--m-bg);
+      background-color: rgba(7, 7, 9, 0.84);
+      backdrop-filter: var(--m-blur);
+      -webkit-backdrop-filter: var(--m-blur);
       border-bottom: 1px solid var(--m-border);
       padding: 16px clamp(16px, 3vw, 36px);
       display: flex;
@@ -24,6 +27,9 @@
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     .kit-wrap {
       max-width: 1060px;
@@ -34,14 +40,18 @@
       gap: 22px;
     }
     .kit-section {
-      background-color: var(--m-surface-1);
+      background-color: var(--m-glass-1);
+      backdrop-filter: var(--m-blur);
+      -webkit-backdrop-filter: var(--m-blur);
       border: 1px solid var(--m-border);
       border-radius: var(--m-radius-lg);
-      padding: 24px;
+      box-shadow: var(--m-shadow-card);
+      padding: 26px;
     }
     .kit-section h2 {
-      font-size: 0.98rem;
+      font-size: 1.02rem;
       font-weight: 600;
+      letter-spacing: -0.02em;
       margin-bottom: 4px;
     }
     .kit-section p {

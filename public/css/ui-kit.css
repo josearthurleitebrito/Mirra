@@ -1,22 +1,35 @@
 /**
- * Mirra Visual Kit — Modelo 1: Cinema OLED Lounge + Logo 3
- * Estética: Preto OLED Puro (#070709) · Carvão Acetinado (#121216) · Âmbar Champagne (#E09F5A)
+ * Mirra Visual Kit — Cinema OLED Glass Lounge (Híbrido Modelo Atual + Proposta 2)
+ * Paleta Original Mantida: Preto OLED (#070709) · Carvão Acetinado (#111115) · Âmbar Champagne (#E09F5A)
+ * Superfícies & Profundidade: Vidro fumê translúcido (backdrop-filter), bordas sutis e sombras suaves
  */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
 :root {
-  /* Superfícies Cinema OLED */
+  /* Superfícies Sólidas & Vidro Fumê (Cinema OLED Glass) */
   --m-bg: #070709;
   --m-surface-1: #111115;
   --m-surface-2: #18181e;
   --m-surface-3: #22222a;
 
-  /* Bordas Finas de Vidro Fumê */
-  --m-border: rgba(255, 255, 255, 0.08);
-  --m-border-strong: rgba(255, 255, 255, 0.16);
+  --m-glass-1: rgba(17, 17, 22, 0.66);
+  --m-glass-2: rgba(24, 24, 31, 0.74);
+  --m-glass-dock: rgba(20, 20, 26, 0.82);
 
-  /* Destaque Principal: Âmbar Champagne (Cinema Lounge) */
+  /* Bordas Sutis e Sombras de Profundidade */
+  --m-border: rgba(255, 255, 255, 0.065);
+  --m-border-subtle: rgba(255, 255, 255, 0.045);
+  --m-border-strong: rgba(255, 255, 255, 0.13);
+
+  --m-shadow-card: 0 24px 64px rgba(0, 0, 0, 0.58);
+  --m-shadow-dock: 0 18px 46px rgba(0, 0, 0, 0.76);
+  --m-blur: blur(14px);
+  --m-ease: 0.2s ease-in-out;
+
+  /* Destaque Principal Original: Âmbar Champagne */
   --m-signal: #e09f5a;
   --m-signal-hover: #eab071;
-  --m-signal-soft: rgba(224, 159, 90, 0.13);
+  --m-signal-soft: rgba(224, 159, 90, 0.14);
   --m-signal-border: rgba(224, 159, 90, 0.36);
   --m-signal-ink: #140d05;
 
@@ -31,17 +44,20 @@
   --m-text-2: #9e9ea8;
   --m-text-3: #63636e;
 
-  --m-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --m-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, Menlo, monospace;
+  --m-font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --m-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, Menlo, monospace;
 
-  /* Geometria Suave Cinema Lounge */
-  --m-radius-sm: 9px;
+  /* Geometria Suave */
+  --m-radius-sm: 10px;
   --m-radius-md: 14px;
-  --m-radius-lg: 18px;
+  --m-radius-lg: 20px;
+  --m-radius-xl: 24px;
   --m-radius-pill: 999px;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -65,7 +81,7 @@
   height: 22px;
 }
 
-/* Botões do Kit (Estilo Pílula & Círculo do Modelo 1) */
+/* Botões do Kit (Pílula & Círculo com Micro-interações Suaves) */
 .m-btn {
   font-family: var(--m-font-sans);
   border: 1px solid transparent;
@@ -82,7 +98,11 @@
   justify-content: center;
   gap: 8px;
   white-space: nowrap;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
+  transition: background-color var(--m-ease), border-color var(--m-ease), color var(--m-ease), transform var(--m-ease), box-shadow var(--m-ease);
+}
+
+.m-btn:hover {
+  transform: translateY(-1px);
 }
 
 .m-btn:active {
@@ -93,16 +113,20 @@
   background-color: var(--m-signal);
   color: var(--m-signal-ink);
   font-weight: 600;
+  box-shadow: 0 6px 20px rgba(224, 159, 90, 0.22);
 }
 
 .m-btn-primary:hover {
   background-color: var(--m-signal-hover);
+  box-shadow: 0 8px 24px rgba(224, 159, 90, 0.32);
 }
 
 .m-btn-secondary {
-  background-color: var(--m-surface-2);
+  background-color: rgba(24, 24, 31, 0.78);
   color: var(--m-text-1);
   border-color: var(--m-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .m-btn-secondary:hover {
@@ -113,6 +137,7 @@
 .m-btn-danger {
   background-color: var(--m-danger);
   color: #ffffff;
+  box-shadow: 0 6px 20px rgba(229, 72, 77, 0.24);
 }
 
 .m-btn-danger:hover {
@@ -125,7 +150,7 @@
   min-height: 42px;
   padding: 0;
   border-radius: 50%;
-  background-color: var(--m-surface-2);
+  background-color: rgba(28, 28, 36, 0.75);
   color: var(--m-text-1);
   border: 1px solid var(--m-border);
   flex-shrink: 0;
@@ -139,7 +164,7 @@
 .m-btn-lg {
   min-height: 44px;
   padding: 11px 26px;
-  font-size: 0.92rem;
+  font-size: 0.91rem;
 }
 
 .m-btn-sm {
@@ -148,18 +173,20 @@
   font-size: 0.8rem;
 }
 
-/* Badges Pílula Minimalistas */
+/* Badges Pílula Minimalistas em Vidro */
 .m-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-size: 0.76rem;
   font-weight: 500;
   padding: 5px 13px;
   border-radius: var(--m-radius-pill);
-  background-color: var(--m-surface-2);
+  background-color: rgba(24, 24, 31, 0.72);
   color: var(--m-text-2);
   border: 1px solid var(--m-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -175,27 +202,28 @@
   border-radius: 50%;
   background-color: var(--m-text-3);
   flex-shrink: 0;
+  transition: background-color var(--m-ease), box-shadow var(--m-ease);
 }
 
 .m-dot.online {
   background-color: var(--m-signal);
-  box-shadow: 0 0 8px rgba(224, 159, 90, 0.65);
+  box-shadow: 0 0 8px rgba(224, 159, 90, 0.7);
 }
 
-/* Selects */
+/* Selects Limpos */
 .m-select {
   width: 100%;
-  min-height: 38px;
-  background-color: var(--m-surface-2);
+  min-height: 39px;
+  background-color: rgba(7, 7, 9, 0.78);
   color: var(--m-text-1);
   border: 1px solid var(--m-border);
   border-radius: var(--m-radius-sm);
-  padding: 7px 11px;
+  padding: 8px 12px;
   font-family: var(--m-font-sans);
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   outline: none;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--m-ease), background-color var(--m-ease);
 }
 
 .m-select:hover {
