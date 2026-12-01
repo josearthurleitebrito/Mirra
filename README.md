@@ -10,15 +10,14 @@ Aplicação web local leve para espelhar a tela do PC (**Monitor 1** + **áudio 
 
 ## Como Executar
 
-### Opção A — Em Segundo Plano no Windows (Sem janela de terminal)
-Dê duplo clique em **`Iniciar-Mirra-Silencioso.vbs`**. Ele inicia o servidor oculto em segundo plano e abre o painel no navegador. Quando terminar de assistir, clique em **Desligar Servidor** na aba *Sistema*.
+### Opção A — App Desktop no Windows (Recomendado — Seletor Próprio sem Popup do Chrome)
+Dê duplo clique em **`Iniciar-Mirra-Silencioso.vbs`** ou **`Iniciar-Mirra.bat`**. O Mirra abre diretamente como aplicativo Desktop (Electron) com seletor próprio de **Tela inteira**, **Janela** e **Navegador / Guias** em tempo real e áudio do sistema sem abrir o popup nativo do Chrome — enquanto a **Smart TV** (`/tv`) e o **celular** (`/remote`) acessam normalmente pelo navegador Wi-Fi.
 
-### Opção B — 1 Clique com Console Visível
-Dê duplo clique em **`Iniciar-Mirra.bat`** (instala dependências automaticamente no primeiro uso e abre o navegador).
-
-### Opção C — Via Terminal
+### Opção B — Via Terminal
 ```bash
 npm install
+npm run app   # Abre o App Desktop (Electron + Servidor Local integrado)
+# ou apenas o servidor web:
 npm start
 ```
 
