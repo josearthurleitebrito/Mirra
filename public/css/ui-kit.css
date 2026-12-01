@@ -14,7 +14,6 @@
 
   --m-glass-1: rgba(17, 17, 22, 0.66);
   --m-glass-2: rgba(24, 24, 31, 0.74);
-  --m-glass-dock: rgba(20, 20, 26, 0.82);
 
   /* Bordas Sutis e Sombras de Profundidade */
   --m-border: rgba(255, 255, 255, 0.065);
@@ -22,7 +21,6 @@
   --m-border-strong: rgba(255, 255, 255, 0.13);
 
   --m-shadow-card: 0 24px 64px rgba(0, 0, 0, 0.58);
-  --m-shadow-dock: 0 18px 46px rgba(0, 0, 0, 0.76);
   --m-blur: blur(14px);
   --m-ease: 0.2s ease-in-out;
 
@@ -34,7 +32,6 @@
   --m-signal-ink: #140d05;
 
   /* Estados Semânticos */
-  --m-live: #e09f5a;
   --m-warn: #f59e0b;
   --m-danger: #e5484d;
   --m-danger-hover: #dc2626;
@@ -52,7 +49,6 @@
   --m-radius-sm: 10px;
   --m-radius-md: 14px;
   --m-radius-lg: 20px;
-  --m-radius-xl: 24px;
   --m-radius-pill: 999px;
 }
 
@@ -70,16 +66,6 @@
   flex-shrink: 0;
   display: inline-block;
   vertical-align: middle;
-}
-
-.m-icon-md {
-  width: 18px;
-  height: 18px;
-}
-
-.m-icon-lg {
-  width: 22px;
-  height: 22px;
 }
 
 /* Botões do Kit (Pílula & Círculo com Micro-interações Suaves) */
