@@ -84,8 +84,10 @@
   const receiverSummaryChip = document.getElementById('receiverSummaryChip');
   const presetCards = document.querySelectorAll('.preset-card[data-preset]');
   const headerPresetPill = document.getElementById('headerPresetPill');
+  const headerLanIp = document.getElementById('headerLanIp');
   const headerPresetText = document.getElementById('headerPresetText');
   const btnToggleParams = document.getElementById('btnToggleParams');
+  const btnCloseParams = document.getElementById('btnCloseParams');
   const cinemaParamsDrawer = document.getElementById('cinemaParamsDrawer');
   const dockIdleStatus = document.getElementById('dockIdleStatus');
 
@@ -292,23 +294,55 @@
     }
   }
 
-  function toggleParamsDrawer() {
+  function setParamsDrawerOpen(shouldOpen) {
     if (!cinemaParamsDrawer) return;
-    const willOpen = cinemaParamsDrawer.classList.contains('hidden');
-    cinemaParamsDrawer.classList.toggle('hidden', !willOpen);
+    cinemaParamsDrawer.classList.toggle('hidden', !shouldOpen);
     if (btnToggleParams) {
-      btnToggleParams.classList.toggle('drawer-open', willOpen);
+      btnToggleParams.classList.toggle('drawer-open', shouldOpen);
+      btnToggleParams.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
     }
   }
 
-  if (btnToggleParams) {
-    btnToggleParams.addEventListener('click', toggleParamsDrawer);
+  function toggleParamsDrawer() {
+    if (!cinemaParamsDrawer) return;
+    const willOpen = cinemaParamsDrawer.classList.contains('hidden');
+    setParamsDrawerOpen(willOpen);
   }
 
-  if (headerPresetPill) {
-    headerPresetPill.addEventListener('click', () => {
-      switchTab('transmitir');
+  if (btnToggleParams) {
+    btnToggleParams.addEventListener('click', (e) => {
+      e.stopPropagation();
       toggleParamsDrawer();
+    });
+  }
+
+  if (btnCloseParams) {
+    btnCloseParams.addEventListener('click', () => setParamsDrawerOpen(false));
+  }
+
+  document.addEventListener('click', (e) => {
+    if (
+      cinemaParamsDrawer &&
+      !cinemaParamsDrawer.classList.contains('hidden') &&
+      !cinemaParamsDrawer.contains(e.target) &&
+      (!btnToggleParams || !btnToggleParams.contains(e.target)) &&
+      (!headerPresetPill || !headerPresetPill.contains(e.target))
+    ) {
+      setParamsDrawerOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && cinemaParamsDrawer && !cinemaParamsDrawer.classList.contains('hidden')) {
+      setParamsDrawerOpen(false);
+    }
+  });
+
+  if (headerPresetPill) {
+    headerPresetPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchTab('transmitir');
+      setParamsDrawerOpen(true);
     });
   }
 
@@ -414,21 +448,38 @@
       receiverSuggestionBanner.classList.remove('hidden');
     }
 
-    const rows = [
-      ['Aparelho detectado', myDevice.deviceName],
-      ['Sistema Operacional', myDevice.osName],
-      ['Navegador', myDevice.browser],
-      ['Nome na Rede (Host)', hostName || 'Local'],
-      ['Resolução do Monitor', myDevice.resolution],
-      ['Captura de Tela', myDevice.canCaptureScreen ? 'Liberada' : 'Abra no Chrome / Edge']
-    ];
+    const pcName = hostName
+      ? `${hostName} (${myDevice.deviceName})`
+      : myDevice.deviceName;
+    const pcSub = [
+      myDevice.osName,
+      myDevice.browser,
+      `Monitor ${myDevice.resolution}`,
+      currentNetworkData && currentNetworkData.ip ? `IP ${currentNetworkData.ip}` : null
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
-    senderDetailsBox.innerHTML = rows
-      .map(
-        ([label, value]) =>
-          `<div class="detail-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
-      )
-      .join('');
+    const capBadge = myDevice.canCaptureScreen
+      ? '<span class="m-badge m-badge-live">Captura Liberada</span>'
+      : '<span class="m-badge">Abra no Chrome / Edge</span>';
+
+    senderDetailsBox.innerHTML = `
+      <div class="device-row-card">
+        <div class="dev-left">
+          <div class="dev-avatar" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </div>
+          <div class="receiver-info">
+            <strong>${escapeHtml(pcName)}</strong>
+            <small>${escapeHtml(pcSub)}</small>
+          </div>
+        </div>
+        <div class="dev-pills-group">
+          ${capBadge}
+        </div>
+      </div>
+    `;
 
     renderDiagnostics();
   }
@@ -501,6 +552,9 @@
 
       currentNetworkData = data;
       hostName = data.hostName || hostName;
+      if (headerLanIp && data.ip) {
+        headerLanIp.textContent = data.ip;
+      }
       renderLocalDeviceIdentity();
 
       renderQrCardByMode();
@@ -583,9 +637,14 @@
 
         return `
           <div class="receiver-item">
-            <div class="receiver-info">
-              <strong>${escapeHtml(title)}</strong>
-              <small>${escapeHtml(sub)}</small>
+            <div class="dev-left">
+              <div class="dev-avatar" aria-hidden="true">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="7" y1="22" x2="17" y2="22"/></svg>
+              </div>
+              <div class="receiver-info">
+                <strong>${escapeHtml(title)}</strong>
+                <small>${escapeHtml(sub)}</small>
+              </div>
             </div>
             <div class="receiver-actions">
               <button type="button" class="btn btn-secondary btn-sm" data-action="refresh" data-tv-id="${escapeHtml(tv.id)}">
