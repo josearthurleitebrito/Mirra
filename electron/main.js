@@ -8,11 +8,9 @@ const {
   shell
 } = require('electron');
 const http = require('http');
-const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
-const IS_SELF_TEST = process.env.MIRRA_SELF_TEST === '1';
 
 // Otimizações de baixa latência e captura moderna WGC/DXGI no Windows
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -24,19 +22,17 @@ app.commandLine.appendSwitch(
 let mainWindow = null;
 let pendingSelection = null;
 
-if (!IS_SELF_TEST) {
-  const gotLock = app.requestSingleInstanceLock();
-  if (!gotLock) {
-    app.quit();
-  } else {
-    app.on('second-instance', () => {
-      if (mainWindow) {
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.show();
-        mainWindow.focus();
-      }
-    });
-  }
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
 }
 
 function checkLocalServerAlive(port) {
@@ -248,7 +244,6 @@ function createMainWindow() {
     title: 'Mirra — Cinema Cast',
     backgroundColor: '#070709',
     autoHideMenuBar: true,
-    show: !IS_SELF_TEST,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -278,56 +273,6 @@ app.whenReady().then(async () => {
   await ensureMirraServerRunning();
   registerCaptureHandlers();
   createMainWindow();
-
-  if (IS_SELF_TEST) {
-    // Validação automatizada de ponta a ponta: desktopCapturer + Modal Próprio + getDisplayMedia sem popup
-    mainWindow.webContents.once('did-finish-load', async () => {
-      try {
-        const sources = await listFormattedCaptureSources();
-        const uiCheck = await mainWindow.webContents.executeJavaScript(`
-          (async () => {
-            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-            await sleep(250);
-            document.getElementById('btnStart').click();
-            for (let i = 0; i < 30; i++) {
-              if (document.querySelectorAll('.share-source-card').length > 0) break;
-              await sleep(150);
-            }
-            const modalOpen = !document.getElementById('sharePickerModal').classList.contains('hidden');
-            const cardCount = document.querySelectorAll('.share-source-card').length;
-            const firstImg = document.querySelector('.share-thumb-img');
-            const hasRealThumb = Boolean(firstImg && firstImg.src && firstImg.src.startsWith('data:image/jpeg;base64,'));
-            document.getElementById('btnConfirmSharePicker').click();
-            for (let i = 0; i < 30; i++) {
-              if (!document.getElementById('btnStop').classList.contains('hidden')) break;
-              await sleep(150);
-            }
-            await sleep(300);
-            const streamingStarted = !document.getElementById('btnStop').classList.contains('hidden');
-            const resLabel = document.getElementById('previewResolution').textContent;
-            const audioLabel = document.getElementById('previewAudioStatus').textContent;
-            document.getElementById('btnStop').click();
-            return { modalOpen, cardCount, hasRealThumb, streamingStarted, resLabel, audioLabel };
-          })()
-        `);
-        const report = JSON.stringify({
-          selfTest: 'ok',
-          screens: sources.screens.length,
-          windows: sources.windows.length,
-          browsers: sources.browsers.length,
-          uiCheck
-        });
-        if (process.env.MIRRA_SELF_TEST_OUT) {
-          fs.writeFileSync(process.env.MIRRA_SELF_TEST_OUT, report, 'utf8');
-        }
-        console.log(report);
-        app.exit(0);
-      } catch (err) {
-        console.error(JSON.stringify({ selfTest: 'fail', error: String(err) }));
-        app.exit(1);
-      }
-    });
-  }
 });
 
 app.on('window-all-closed', () => {

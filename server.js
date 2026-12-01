@@ -200,8 +200,6 @@ app.get('/api/info', async (req, res) => {
         ? req.query.ip
         : defaultIp;
 
-    const senderUrl = `http://localhost:${PORT}/sender`;
-    const tvShortUrl = `http://${requestedIp}:${PORT}`;
     const tvUrl = `http://${requestedIp}:${PORT}/tv`;
     const remoteUrl = `http://${requestedIp}:${PORT}/remote`;
 
@@ -223,9 +221,6 @@ app.get('/api/info', async (req, res) => {
     res.json({
       hostName: HOST_NAME,
       ip: requestedIp,
-      port: PORT,
-      senderUrl,
-      tvShortUrl,
       tvUrl,
       remoteUrl,
       interfaces: interfaces.map(({ name, ip, isVirtual }) => ({ name, ip, isVirtual })),
@@ -451,11 +446,7 @@ function broadcastDevicesState() {
 
   if (senderSocketId) {
     io.to(senderSocketId).emit('tv-status', {
-      count: authorizedTvs.length,
-      totalCount: allTvs.length,
       tvs: allTvs,
-      remotesCount: remoteClients.size,
-      sender: senderSummary,
       pinEnabled: securityPinEnabled,
       pinCode: securityPinCode
     });
@@ -712,10 +703,7 @@ io.on('connection', (socket) => {
     }
 
     socket.emit('tv-registered', {
-      tvId: socket.id,
-      tvIp: clientIp,
       serverIp: getLocalIPv4(),
-      hostName: HOST_NAME,
       isSenderStreaming,
       sender: getPublicSenderSummary()
     });
@@ -753,10 +741,7 @@ io.on('connection', (socket) => {
       tv.authorized = true;
       tvClients.set(socket.id, tv);
       socket.emit('tv-registered', {
-        tvId: socket.id,
-        tvIp: clientIp,
         serverIp: getLocalIPv4(),
-        hostName: HOST_NAME,
         isSenderStreaming,
         sender: getPublicSenderSummary()
       });
