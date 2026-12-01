@@ -263,6 +263,34 @@ app.post('/api/open-external-browser', (req, res) => {
 });
 
 /**
+ * Inicia ou foca o aplicativo Desktop do Mirra (Electron) para usar o seletor próprio
+ * de telas/janelas/áudio sem o popup nativo do navegador.
+ */
+app.post('/api/open-desktop-app', (req, res) => {
+  if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'Permitido apenas no próprio PC local.' });
+  }
+
+  try {
+    const electronBinary = require('electron');
+    const mainScript = path.join(__dirname, 'electron', 'main.js');
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.ELECTRON_RUN_AS_NODE;
+    const child = spawn(electronBinary, [mainScript], {
+      cwd: __dirname,
+      env: cleanEnv,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false
+    });
+    child.unref();
+    return res.json({ ok: true });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Não foi possível iniciar o App Desktop do Mirra.' });
+  }
+});
+
+/**
  * Encerra o servidor local de forma limpa (permitido exclusivamente a partir do próprio PC Host),
  * útil quando iniciado em segundo plano via Iniciar-Mirra-Silencioso.vbs.
  */
@@ -883,24 +911,48 @@ io.on('connection', (socket) => {
   });
 });
 
-server.on('error', (err) => {
-  if (err && err.code === 'EADDRINUSE') {
-    console.error(`\n[Mirra] A porta ${PORT} já está em uso. Acesse http://localhost:${PORT}\n`);
-    process.exit(0);
-  }
-  console.error('[Mirra] Erro ao iniciar servidor:', err);
-  process.exit(1);
-});
+function startServer(port = PORT) {
+  return new Promise((resolve, reject) => {
+    if (server.listening) {
+      return resolve({ alreadyRunning: true, port });
+    }
 
-server.listen(PORT, '0.0.0.0', () => {
-  const localIp = getLocalIPv4();
-  console.log('');
-  console.log('======================================================');
-  console.log('  Mirra — Espelhamento Local via WebRTC');
-  console.log('======================================================');
-  console.log(`  PC (Emissor):           http://localhost:${PORT}`);
-  console.log(`  Smart TV (Receptor):    http://${localIp}:${PORT}/tv`);
-  console.log(`  Celular (Controle):     http://${localIp}:${PORT}/remote`);
-  console.log('======================================================');
-  console.log('');
-});
+    const onError = (err) => {
+      if (err && err.code === 'EADDRINUSE') {
+        if (require.main === module) {
+          console.error(`\n[Mirra] A porta ${port} já está em uso. Acesse http://localhost:${port}\n`);
+          process.exit(0);
+        }
+        return resolve({ alreadyRunning: true, port });
+      }
+      if (require.main === module) {
+        console.error('[Mirra] Erro ao iniciar servidor:', err);
+        process.exit(1);
+      }
+      return reject(err);
+    };
+
+    server.once('error', onError);
+
+    server.listen(port, '0.0.0.0', () => {
+      server.removeListener('error', onError);
+      const localIp = getLocalIPv4();
+      console.log('');
+      console.log('======================================================');
+      console.log('  Mirra — Espelhamento Local via WebRTC');
+      console.log('======================================================');
+      console.log(`  PC (Emissor):           http://localhost:${port}`);
+      console.log(`  Smart TV (Receptor):    http://${localIp}:${port}/tv`);
+      console.log(`  Celular (Controle):     http://${localIp}:${port}/remote`);
+      console.log('======================================================');
+      console.log('');
+      resolve({ alreadyRunning: false, port });
+    });
+  });
+}
+
+if (require.main === module) {
+  startServer(PORT);
+}
+
+module.exports = { app, server, io, startServer };

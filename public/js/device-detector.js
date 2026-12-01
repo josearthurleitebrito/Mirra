@@ -4,7 +4,9 @@
     var platform = (navigator.platform || '').trim();
     var maxTouch = navigator.maxTouchPoints || 0;
 
-    var isEmbeddedWebview = /\bElectron\/|\bVSCode\b|\bWebView\b|\bwv\)/i.test(ua);
+    var isMirraDesktopApp = Boolean(global.mirraDesktop && global.mirraDesktop.isDesktopApp);
+    var isEmbeddedWebview =
+      !isMirraDesktopApp && /\bElectron\/|\bVSCode\b|\bWebView\b|\bwv\)/i.test(ua);
 
     // Identificação de Smart TVs
     var kind = 'pc';
@@ -96,7 +98,9 @@
 
     // Identificação do Navegador
     var browser = 'Navegador Web';
-    if (isEmbeddedWebview) {
+    if (isMirraDesktopApp) {
+      browser = 'Mirra App Desktop';
+    } else if (isEmbeddedWebview) {
       browser = 'Navegador Interno (IDE / WebView)';
     } else if (/Edg\//i.test(ua)) {
       browser = 'Microsoft Edge';
