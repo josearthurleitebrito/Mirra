@@ -11,10 +11,10 @@
       width: 1920,
       height: 1080,
       frameRate: 30,
-      minKbps: 2_500,
-      startKbps: 6_000,
-      maxKbps: 10_000,
-      maxBitrate: 10_000_000,
+      minKbps: 4_000,
+      startKbps: 7_000,
+      maxKbps: 9_500,
+      maxBitrate: 9_500_000,
       degradation: 'maintain-resolution',
       contentHint: ''
     },
@@ -23,10 +23,10 @@
       width: 1920,
       height: 1080,
       frameRate: 60,
-      minKbps: 3_000,
-      startKbps: 8_000,
-      maxKbps: 14_000,
-      maxBitrate: 14_000_000,
+      minKbps: 5_000,
+      startKbps: 8_500,
+      maxKbps: 13_000,
+      maxBitrate: 13_000_000,
       degradation: 'maintain-resolution',
       contentHint: ''
     },
@@ -35,10 +35,10 @@
       width: 1920,
       height: 1080,
       frameRate: 30,
-      minKbps: 2_000,
-      startKbps: 5_000,
-      maxKbps: 8_500,
-      maxBitrate: 8_500_000,
+      minKbps: 4_000,
+      startKbps: 7_000,
+      maxKbps: 9_500,
+      maxBitrate: 9_500_000,
       degradation: 'maintain-resolution',
       contentHint: 'detail'
     },
@@ -47,10 +47,10 @@
       width: 1280,
       height: 720,
       frameRate: 60,
-      minKbps: 1_200,
-      startKbps: 3_500,
-      maxKbps: 6_000,
-      maxBitrate: 6_000_000,
+      minKbps: 2_500,
+      startKbps: 4_500,
+      maxKbps: 6_500,
+      maxBitrate: 6_500_000,
       degradation: 'maintain-resolution',
       contentHint: ''
     }
@@ -142,6 +142,16 @@
   const qrCardTitle = document.getElementById('qrCardTitle');
   const qrCardSub = document.getElementById('qrCardSub');
   const qrModeBtns = document.querySelectorAll('.qr-mode-btn[data-qr-mode]');
+  const btnAutoLaunchTv = document.getElementById('btnAutoLaunchTv');
+  const autoLaunchTvLabel = document.getElementById('autoLaunchTvLabel');
+  const btnDiscoverTvsPanel = document.getElementById('btnDiscoverTvsPanel');
+  const tvLauncherModal = document.getElementById('tvLauncherModal');
+  const btnRescanTvs = document.getElementById('btnRescanTvs');
+  const btnCloseTvLauncher = document.getElementById('btnCloseTvLauncher');
+  const tvLaunchStatusBanner = document.getElementById('tvLaunchStatusBanner');
+  const discoveredTvsList = document.getElementById('discoveredTvsList');
+  const manualTvIpInput = document.getElementById('manualTvIpInput');
+  const btnLaunchManualIp = document.getElementById('btnLaunchManualIp');
   const tvUrlText = document.getElementById('tvUrlText');
   const btnCopyUrl = document.getElementById('btnCopyUrl');
   const qrCodeImg = document.getElementById('qrCodeImg');
@@ -231,6 +241,7 @@
       qrCardTitle.textContent = 'Controle no Celular';
       qrCardSub.textContent = 'Controle volume, pausa e zoom direto do sofá';
       tvUrlText.textContent = currentNetworkData.remoteUrl;
+      if (btnAutoLaunchTv) btnAutoLaunchTv.classList.add('hidden');
       if (currentNetworkData.remoteQrCodeDataUrl) {
         qrCodeImg.src = currentNetworkData.remoteQrCodeDataUrl;
       }
@@ -238,6 +249,7 @@
       qrCardTitle.textContent = 'Conectar Smart TV';
       qrCardSub.textContent = 'Acesso direto pelo navegador da TV';
       tvUrlText.textContent = currentNetworkData.tvUrl;
+      if (btnAutoLaunchTv) btnAutoLaunchTv.classList.remove('hidden');
       if (currentNetworkData.qrCodeDataUrl) {
         qrCodeImg.src = currentNetworkData.qrCodeDataUrl;
       }
@@ -325,7 +337,7 @@
     });
   }
 
-  const SENDER_PREFS_KEY = 'mirra_sender_prefs_v1';
+  const SENDER_PREFS_KEY = 'mirra_sender_prefs_v3';
 
   function saveSenderPrefs() {
     try {
@@ -553,6 +565,8 @@
     }
   }
 
+  let lastLaunchedTvIp = '';
+
   function renderReceivers(tvs) {
     connectedReceivers = Array.isArray(tvs) ? tvs : [];
     const count = connectedReceivers.length;
@@ -572,6 +586,23 @@
       return;
     }
 
+    // Se a TV recém-acionada pelo lançador Samsung acabou de conectar ao /tv, fecha o modal automaticamente!
+    if (
+      lastLaunchedTvIp &&
+      tvLauncherModal &&
+      !tvLauncherModal.classList.contains('hidden') &&
+      connectedReceivers.some((tv) => tv.ip === lastLaunchedTvIp)
+    ) {
+      lastLaunchedTvIp = '';
+      setTvLaunchStatus('<strong>Conectada ao Mirra!</strong> Sua Smart TV já está pronta na tela.', false);
+      setTimeout(() => {
+        if (tvLauncherModal && !tvLauncherModal.classList.contains('hidden')) {
+          tvLauncherModal.classList.add('hidden');
+          setTvLaunchStatus('');
+        }
+      }, 900);
+    }
+
     tvStatusDot.classList.add('connected');
     const primary = connectedReceivers[0];
     if (typeof primary.tvMuted === 'boolean') isRemoteTvMuted = primary.tvMuted;
@@ -580,10 +611,11 @@
     if (typeof primary.paused === 'boolean') remoteTvPaused = primary.paused;
     updateRemoteMuteButtonUi();
     updateTvQuickBarVisibility();
-    const primaryName =
-      primary.device && primary.device.deviceName
-        ? primary.device.deviceName
-        : 'Smart TV';
+    const primaryName = primary.nickname
+      ? primary.nickname
+      : primary.device && primary.device.deviceName
+      ? primary.device.deviceName
+      : 'Smart TV';
 
     remoteDeviceTitle.textContent =
       count === 1 ? primaryName : `${primaryName} (+${count - 1})`;
@@ -592,9 +624,10 @@
     receiversList.innerHTML = connectedReceivers
       .map((tv) => {
         const dev = tv.device || {};
-        const title = dev.deviceName
+        const baseTitle = dev.deviceName
           ? `${dev.deviceName} (${dev.osName || 'Receptor'})`
           : 'Dispositivo Receptor';
+        const title = tv.nickname ? `${tv.nickname} — ${baseTitle}` : baseTitle;
         const sub = [
           dev.browser || 'Navegador',
           tv.isLocal ? 'Aba neste mesmo PC' : tv.ip || 'LAN',
@@ -750,8 +783,8 @@
   }
 
   /**
-   * Pontua perfis H.264 priorizando perfis SEM B-frames (Constrained High 640c / Main 4d00 / Constrained Baseline 42e0)
-   * e evitando High Profile irrestrito (6400) que pode causar artefatos de reordenação no MediaFoundation do Windows.
+   * Pontua perfis H.264 priorizando codificação via GPU de hardware no Windows (NVENC / AMF / QuickSync):
+   * Constrained High (640c — zero B-frames + hardware) > Main (4d00) > Baseline de hardware (4200) > 42e0 (OpenH264 CPU).
    */
   function scoreH264Codec(codec) {
     const fmtp = (codec.sdpFmtpLine || '').toLowerCase();
@@ -768,11 +801,13 @@
       const levelIdc = parseInt(match[3], 16);
 
       if (profileHex === '64' && constraintHex !== '00') {
-        score += 320; // Constrained High (sem B-frames, ideal p/ tempo real)
+        score += 380; // Constrained High (GPU Hardware + zero B-frames)
       } else if (profileHex === '4d') {
-        score += 280; // Main Profile
+        score += 320; // Main Profile (GPU Hardware)
+      } else if (profileHex === '42' && constraintHex === '00') {
+        score += 270; // Baseline Hardware
       } else if (profileHex === '42') {
-        score += 220; // Constrained Baseline (super estável e universal)
+        score += 210; // Constrained Baseline (OpenH264 fallback)
       } else if (profileHex === '64') {
         score += 120; // High irrestrito por último
       }
@@ -899,7 +934,14 @@
         const m = line.match(/^a=fmtp:(\d+)\s+(.*)$/);
         if (m && videoCodecPts.has(m[1]) && !m[2].includes('apt=')) {
           existingFmtpPts.add(m[1]);
-          let params = m[2];
+          let params = m[2].replace(
+            /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
+            (_full, prefix, lvl) =>
+              `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
+          );
+          if (!params.includes('level-asymmetry-allowed')) {
+            params += ';level-asymmetry-allowed=1';
+          }
           if (!params.includes('x-google-max-bitrate')) {
             params += `;x-google-min-bitrate=${preset.minKbps};x-google-start-bitrate=${preset.startKbps};x-google-max-bitrate=${preset.maxKbps}`;
           }
@@ -913,7 +955,7 @@
         if (m && opusPts.has(m[1])) {
           let params = m[2];
           if (!params.includes('stereo=')) {
-            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=256000;useinbandfec=1';
+            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=160000;ptime=10;minptime=10;usedtx=0';
           }
           out.push(`a=fmtp:${m[1]} ${params}`);
           continue;
@@ -953,14 +995,14 @@
         }
 
         if (sender.track.kind === 'video') {
-          params.degradationPreference = preset.degradation || 'maintain-framerate';
+          params.degradationPreference = 'maintain-resolution';
           params.encodings[0].maxBitrate = preset.maxBitrate;
           params.encodings[0].maxFramerate = preset.frameRate;
           params.encodings[0].scaleResolutionDownBy = 1.0;
           params.encodings[0].priority = 'high';
           params.encodings[0].networkPriority = 'high';
         } else if (sender.track.kind === 'audio') {
-          params.encodings[0].maxBitrate = 256_000;
+          params.encodings[0].maxBitrate = 160_000;
           params.encodings[0].priority = 'high';
           params.encodings[0].networkPriority = 'high';
         }
@@ -1193,23 +1235,25 @@
   async function lockTrackHighFramerate(videoTrack, preset) {
     if (!videoTrack || typeof videoTrack.applyConstraints !== 'function') return;
 
-    // Tenta solicitar 60Hz cravados (min + ideal + max) no capturador DXGI do Windows
-    try {
-      await videoTrack.applyConstraints({
-        width: { ideal: preset.width, max: preset.width },
-        height: { ideal: preset.height, max: preset.height },
-        frameRate: { min: preset.frameRate, ideal: preset.frameRate, max: preset.frameRate }
-      });
-      return;
-    } catch (_err) {}
-
+    // Define teto de FPS e resolução sem forçar frameRate.min (evita duplicação contínua de quadros parados)
     try {
       await videoTrack.applyConstraints({
         width: { ideal: preset.width, max: preset.width },
         height: { ideal: preset.height, max: preset.height },
         frameRate: { ideal: preset.frameRate, max: preset.frameRate }
       });
-    } catch (_err2) {}
+    } catch (_err) {}
+  }
+
+  async function tuneCapturedAudioTrack(audioTrack) {
+    if (!audioTrack || typeof audioTrack.applyConstraints !== 'function') return;
+    try {
+      await audioTrack.applyConstraints({
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      });
+    } catch (_err) {}
   }
 
   // Modal Próprio de Seleção de Compartilhamento (Mirra Share Picker)
@@ -1442,7 +1486,9 @@
   }
 
   function openCustomSharePicker(defaultWantAudio) {
-    if (!sharePickerModal) {
+    // Em navegadores comuns (Chrome/Edge), pula o seletor intermediário sem preview
+    // e abre direto a seleção nativa em 1 clique; no App Desktop do Mirra usa o modal próprio com miniaturas ao vivo!
+    if (!sharePickerModal || !isMirraDesktop) {
       return Promise.resolve({
         mode: 'browser',
         displaySurface: 'monitor',
@@ -1574,37 +1620,40 @@
     const choice = await openCustomSharePicker(wantAudio);
     const finalAudio = Boolean(choice.includeAudio);
 
-    // Fluxo Nativo App Mirra Desktop (Electron): zero popup do Chrome
+    // Fluxo Nativo App Mirra Desktop (Electron): WASAPI loopback sem sampleRate/channelCount rígidos
     if (choice.mode === 'electron' && window.mirraDesktop && window.mirraDesktop.selectCaptureSource) {
       await window.mirraDesktop.selectCaptureSource({
         sourceId: choice.sourceId,
         includeAudio: finalAudio
       });
 
-      const audioConstraints = finalAudio
-        ? {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
-            channelCount: 2,
-            sampleRate: 48000
-          }
-        : false;
+      const electronVideoConstraints = {
+        width: { ideal: preset.width, max: preset.width },
+        height: { ideal: preset.height, max: preset.height },
+        frameRate: { ideal: preset.frameRate, max: preset.frameRate }
+      };
 
       try {
         return await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-          audio: audioConstraints
+          video: electronVideoConstraints,
+          audio: finalAudio
         });
-      } catch (err) {
-        if (finalAudio) {
-          return await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      } catch (_err1) {
+        try {
+          return await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: finalAudio
+          });
+        } catch (err2) {
+          if (finalAudio) {
+            return await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+          }
+          throw err2;
         }
-        throw err;
       }
     }
 
-    // Fallback caso o usuário decida continuar em uma aba comum do navegador
+    // Fallback caso o usuário decida continuar em uma aba comum do navegador (Chrome / Edge)
     const surfaceHint = choice.displaySurface || 'monitor';
     const primaryConstraints = {
       video: {
@@ -1618,8 +1667,7 @@
             echoCancellation: false,
             noiseSuppression: false,
             autoGainControl: false,
-            channelCount: 2,
-            sampleRate: 48000
+            suppressLocalAudioPlayback: false
           }
         : false,
       selfBrowserSurface: 'exclude',
@@ -1649,6 +1697,24 @@
     }
   }
 
+  function warnIfMissingExpectedAudio(wantAudio, stream) {
+    if (!wantAudio) {
+      showError('');
+      return;
+    }
+    if (stream && stream.getAudioTracks().length === 0) {
+      if (isMirraDesktop) {
+        showError(
+          'A captura iniciou sem áudio de loopback do Windows. Verifique o dispositivo de saída de som padrão ou clique em "Trocar Tela".'
+        );
+      } else {
+        showError(
+          'A captura iniciou sem som! No Chrome/Edge, clique em "Trocar Tela", escolha "Tela Cheia" (ou "Guia") e marque "Compartilhar também o áudio do sistema" no rodapé da janela.'
+        );
+      }
+    }
+  }
+
   async function startStreaming() {
     showError('');
 
@@ -1674,6 +1740,12 @@
       localStream = stream;
 
       const videoTrack = localStream.getVideoTracks()[0];
+      const audioTrack = localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        await tuneCapturedAudioTrack(audioTrack);
+      }
+      warnIfMissingExpectedAudio(wantAudio, localStream);
+
       if (videoTrack) {
         applyContentHintToVideoTrack();
         await lockTrackHighFramerate(videoTrack, preset);
@@ -1731,6 +1803,10 @@
 
       const newVideoTrack = newStream.getVideoTracks()[0];
       const newAudioTrack = newStream.getAudioTracks()[0] || null;
+      if (newAudioTrack) {
+        await tuneCapturedAudioTrack(newAudioTrack);
+      }
+      warnIfMissingExpectedAudio(wantAudio, newStream);
 
       if (newVideoTrack) {
         applyContentHintToVideoTrack();
@@ -1911,7 +1987,9 @@
   });
 
   interfaceSelect.addEventListener('change', () => {
-    loadNetworkInfo(interfaceSelect.value);
+    loadNetworkInfo(interfaceSelect.value).then(() => {
+      scanSamsungTvs({ silent: true });
+    });
   });
 
   btnOpenExternalBrowser.addEventListener('click', async () => {
@@ -1993,11 +2071,11 @@
         tick = (tick + 14) % 1920;
         ctx.fillStyle = '#0b1318';
         ctx.fillRect(0, 0, 1920, 1080);
-        ctx.fillStyle = '#14b8a6';
+        ctx.fillStyle = '#e09f5a';
         ctx.fillRect(tick, 220, 360, 640);
-        requestAnimationFrame(drawFrame);
       }
       drawFrame();
+      const drawTimer = setInterval(drawFrame, 16);
 
       const synthStream = canvas.captureStream(60);
       const pcSender = new RTCPeerConnection(RTC_CONFIG);
@@ -2069,6 +2147,7 @@
         loopbackTestValue.textContent = `Erro: ${err.message || err}`;
       } finally {
         animActive = false;
+        clearInterval(drawTimer);
         synthStream.getTracks().forEach((t) => t.stop());
         pcSender.close();
         pcReceiver.close();
@@ -2153,7 +2232,11 @@
 
   function upgradeAnswerSdpToLevel42(sdp) {
     if (!sdp) return sdp;
-    return sdp.replace(/profile-level-id=([0-9a-f]{4})1f/gi, 'profile-level-id=$12a');
+    return sdp.replace(
+      /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
+      (_full, prefix, lvl) =>
+        `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
+    );
   }
 
   socket.on('webrtc-answer', async ({ tvId, tvIp, sdp }) => {
@@ -2193,6 +2276,501 @@
     await addCandidateWithLanFallback(pc, candidate, peerIp);
   });
 
+  // =========================================================
+  // DESCOBERTA AUTOMÁTICA, APELIDOS & ABERTURA NA SAMSUNG TV
+  // =========================================================
+  let discoveredTvsCache = [];
+  let isScanningTvs = false;
+  let isLaunchingOnTv = false;
+  let editingNicknameIp = '';
+
+  function setTvLaunchStatus(htmlMessage, isError = false) {
+    if (!tvLaunchStatusBanner) return;
+    if (!htmlMessage) {
+      tvLaunchStatusBanner.innerHTML = '';
+      tvLaunchStatusBanner.classList.add('hidden');
+      tvLaunchStatusBanner.classList.remove('is-error');
+      return;
+    }
+    tvLaunchStatusBanner.innerHTML = htmlMessage;
+    tvLaunchStatusBanner.classList.toggle('is-error', Boolean(isError));
+    tvLaunchStatusBanner.classList.remove('hidden');
+  }
+
+  function getTvDisplayLabel(tv) {
+    if (!tv) return 'Smart TV';
+    return (tv.nickname && tv.nickname.trim()) || tv.displayName || tv.name || 'Samsung TV';
+  }
+
+  function updateAutoLaunchButtonCaption() {
+    if (!autoLaunchTvLabel || isLaunchingOnTv) return;
+    if (discoveredTvsCache.length === 1) {
+      autoLaunchTvLabel.textContent = `Abrir na ${getTvDisplayLabel(discoveredTvsCache[0])}`;
+    } else if (discoveredTvsCache.length > 1) {
+      autoLaunchTvLabel.textContent = `Abrir na TV (${discoveredTvsCache.length} encontradas)`;
+    } else {
+      autoLaunchTvLabel.textContent = 'Detectar e Abrir na TV';
+    }
+  }
+
+  function renderDiscoveredTvsModalList() {
+    if (!discoveredTvsList) return;
+
+    if (isScanningTvs) {
+      discoveredTvsList.innerHTML =
+        '<div class="share-empty-box">Procurando Smart TVs Samsung na sua rede Wi-Fi...</div>';
+      return;
+    }
+
+    if (discoveredTvsCache.length === 0) {
+      discoveredTvsList.innerHTML =
+        '<div class="share-empty-box">Nenhuma TV Samsung respondeu automaticamente agora. Verifique se a TV está ligada no mesmo Wi-Fi ou informe o IP dela abaixo uma única vez.</div>';
+      return;
+    }
+
+    discoveredTvsList.innerHTML = discoveredTvsCache
+      .map((tv) => {
+        const displayLabel = getTvDisplayLabel(tv);
+        const hasNick = Boolean(tv.nickname && tv.nickname.trim());
+        const isEditing = editingNicknameIp === tv.ip;
+        const stateTag = tv.paired
+          ? 'Pareada · 1 clique'
+          : tv.online !== false
+          ? 'Online na rede'
+          : 'Salva (Standby / Wake-on-LAN)';
+        const details = [tv.modelName, tv.ip, tv.resolution, stateTag]
+          .filter(Boolean)
+          .join(' · ');
+
+        return `
+          <div class="receiver-item tv-disc-card">
+            <div class="tv-disc-top">
+              <div class="dev-left">
+                <div class="dev-avatar" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="7" y1="22" x2="17" y2="22"/></svg>
+                </div>
+                <div class="receiver-info">
+                  <div class="tv-title-row">
+                    <strong>${escapeHtml(displayLabel)}</strong>
+                    ${hasNick ? `<span class="tv-orig-badge">${escapeHtml(tv.name)}</span>` : ''}
+                  </div>
+                  <small>${escapeHtml(details)}</small>
+                </div>
+              </div>
+              <div class="receiver-actions">
+                <button
+                  type="button"
+                  class="m-btn m-btn-secondary m-btn-sm"
+                  data-edit-nick-ip="${escapeHtml(tv.ip)}"
+                  title="Dar ou editar apelido desta TV"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  ${hasNick ? 'Editar' : 'Apelidar'}
+                </button>
+                <button
+                  type="button"
+                  class="m-btn m-btn-primary m-btn-sm"
+                  data-launch-tv-ip="${escapeHtml(tv.ip)}"
+                  data-launch-tv-name="${escapeHtml(displayLabel)}"
+                  data-launch-tv-paired="${tv.paired ? '1' : '0'}"
+                >
+                  Abrir nesta TV
+                </button>
+              </div>
+            </div>
+            ${
+              isEditing
+                ? `
+              <div class="tv-nick-editor">
+                <input
+                  type="text"
+                  class="share-search-input tv-nick-input"
+                  data-nick-input-for="${escapeHtml(tv.ip)}"
+                  value="${escapeHtml(tv.nickname || '')}"
+                  maxlength="40"
+                  placeholder="Ex: TV do Quarto, TV da Sala..."
+                  aria-label="Apelido para ${escapeHtml(tv.name)}"
+                />
+                <div class="tv-nick-btns">
+                  <button
+                    type="button"
+                    class="m-btn m-btn-primary m-btn-sm"
+                    data-save-nick-ip="${escapeHtml(tv.ip)}"
+                    data-save-nick-mac="${escapeHtml(tv.wifiMac || '')}"
+                  >
+                    Salvar apelido
+                  </button>
+                  ${
+                    hasNick
+                      ? `<button
+                          type="button"
+                          class="m-btn m-btn-secondary m-btn-sm"
+                          data-clear-nick-ip="${escapeHtml(tv.ip)}"
+                          data-clear-nick-mac="${escapeHtml(tv.wifiMac || '')}"
+                        >
+                          Limpar
+                        </button>`
+                      : ''
+                  }
+                  <button type="button" class="m-btn m-btn-secondary m-btn-sm" data-cancel-nick="1">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            `
+                : ''
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    if (editingNicknameIp) {
+      const inputEl = discoveredTvsList.querySelector(
+        `input[data-nick-input-for="${CSS.escape(editingNicknameIp)}"]`
+      );
+      if (inputEl) {
+        inputEl.focus();
+        inputEl.select();
+      }
+    }
+  }
+
+  async function saveTvNicknameRequest(ip, wifiMac, nicknameValue) {
+    if (!ip) return;
+    try {
+      const res = await fetch('/api/tv-nickname', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tvIp: ip, wifiMac: wifiMac || '', nickname: nicknameValue })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Não foi possível salvar o apelido.');
+      }
+
+      const cleanNick = String(data.nickname || '').trim();
+      const target = discoveredTvsCache.find((t) => t.ip === ip);
+      if (target) {
+        target.nickname = cleanNick;
+        target.displayName = cleanNick || target.name;
+      }
+
+      editingNicknameIp = '';
+      updateAutoLaunchButtonCaption();
+      renderDiscoveredTvsModalList();
+      await scanSamsungTvs({ silent: true });
+      renderDiscoveredTvsModalList();
+    } catch (err) {
+      setTvLaunchStatus(escapeHtml(err.message || String(err)), true);
+    }
+  }
+
+  async function sendImeUrlToTv(ip, displayLabel) {
+    if (!ip) return;
+    setTvLaunchStatus(
+      `Preenchendo automaticamente o link do Mirra no teclado da <strong>${escapeHtml(displayLabel)}</strong>...`,
+      false
+    );
+    try {
+      const localIp = currentNetworkData && currentNetworkData.ip ? currentNetworkData.ip : '';
+      const res = await fetch('/api/send-tv-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tvIp: ip, localIp })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Falha ao enviar o link para o teclado da TV.');
+      }
+      setTvLaunchStatus(
+        `Link <strong>${escapeHtml(data.targetUrl || '')}</strong> enviado para a <strong>${escapeHtml(displayLabel)}</strong>! Aguardando conexão...`,
+        false
+      );
+    } catch (err) {
+      setTvLaunchStatus(escapeHtml(err.message || String(err)), true);
+    }
+  }
+
+  async function scanSamsungTvs({ silent = false } = {}) {
+    if (isScanningTvs) return discoveredTvsCache;
+    isScanningTvs = true;
+    if (!silent) {
+      if (btnRescanTvs) btnRescanTvs.disabled = true;
+      renderDiscoveredTvsModalList();
+    }
+
+    try {
+      const localIp = currentNetworkData && currentNetworkData.ip ? currentNetworkData.ip : '';
+      const query = localIp ? `?ip=${encodeURIComponent(localIp)}` : '';
+      const res = await fetch(`/api/discover-tvs${query}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.tvs)) {
+          discoveredTvsCache = data.tvs;
+        }
+      }
+    } catch (_err) {
+      // Silencioso em background
+    } finally {
+      isScanningTvs = false;
+      if (btnRescanTvs) btnRescanTvs.disabled = false;
+      updateAutoLaunchButtonCaption();
+      if (!silent) {
+        renderDiscoveredTvsModalList();
+      }
+    }
+
+    return discoveredTvsCache;
+  }
+
+  async function launchMirraOnSamsungTv({ ip, name, paired, fromCardButton = false }) {
+    if (!ip || isLaunchingOnTv) return;
+    isLaunchingOnTv = true;
+    lastLaunchedTvIp = ip;
+
+    if (btnAutoLaunchTv) btnAutoLaunchTv.disabled = true;
+    if (autoLaunchTvLabel && fromCardButton) {
+      autoLaunchTvLabel.textContent = paired ? `Abrindo na ${name}...` : 'Confirme na TV...';
+    }
+
+    if (tvLauncherModal && tvLauncherModal.classList.contains('hidden')) {
+      tvLauncherModal.classList.remove('hidden');
+      renderDiscoveredTvsModalList();
+    }
+
+    setTvLaunchStatus(
+      paired
+        ? `Abrindo o navegador da Samsung em <strong>${escapeHtml(name)}</strong> (${escapeHtml(ip)})...`
+        : `Olhe para o topo da tela da sua <strong>${escapeHtml(name)}</strong> e aperte <strong>OK em "Permitir"</strong> usando o controle remoto da Samsung...`,
+      false
+    );
+
+    try {
+      const localIp = currentNetworkData && currentNetworkData.ip ? currentNetworkData.ip : '';
+      const res = await fetch('/api/launch-tv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tvIp: ip, localIp })
+      });
+      const payload = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(payload.error || 'Falha ao enviar comando para a Smart TV.');
+      }
+
+      const resolvedLabel = payload.displayName || name;
+      const hit = discoveredTvsCache.find((t) => t.ip === ip);
+      if (hit) hit.paired = true;
+
+      setTvLaunchStatus(
+        `<div class="tv-status-row">
+          <span>
+            Navegador aberto na <strong>${escapeHtml(resolvedLabel)}</strong>!
+            Se for o 1º acesso e abrir na página inicial da Samsung, basta clicar na barra de endereço da TV que o Mirra preenche o link sozinho — ou clique ao lado com o teclado aberto:
+          </span>
+          <button
+            type="button"
+            class="m-btn m-btn-secondary m-btn-sm"
+            data-send-ime-ip="${escapeHtml(ip)}"
+            data-send-ime-name="${escapeHtml(resolvedLabel)}"
+          >
+            Preencher Link na TV
+          </button>
+        </div>`,
+        false
+      );
+
+      if (autoLaunchTvLabel) {
+        autoLaunchTvLabel.textContent = 'Navegador aberto na TV!';
+      }
+
+      renderDiscoveredTvsModalList();
+      await scanSamsungTvs({ silent: true });
+      renderDiscoveredTvsModalList();
+    } catch (err) {
+      if (tvLauncherModal && tvLauncherModal.classList.contains('hidden')) {
+        tvLauncherModal.classList.remove('hidden');
+        renderDiscoveredTvsModalList();
+      }
+      setTvLaunchStatus(escapeHtml(err.message || String(err)), true);
+    } finally {
+      isLaunchingOnTv = false;
+      if (btnAutoLaunchTv) btnAutoLaunchTv.disabled = false;
+      setTimeout(updateAutoLaunchButtonCaption, 2600);
+    }
+  }
+
+  async function openTvLauncherFlow() {
+    if (!tvLauncherModal) return;
+
+    // Se há apenas 1 TV pareada na casa, abre direto com 1 clique
+    if (discoveredTvsCache.length === 1 && discoveredTvsCache[0].paired) {
+      const single = discoveredTvsCache[0];
+      await launchMirraOnSamsungTv({
+        ip: single.ip,
+        name: getTvDisplayLabel(single),
+        paired: true,
+        fromCardButton: true
+      });
+      return;
+    }
+
+    editingNicknameIp = '';
+    setTvLaunchStatus('');
+    tvLauncherModal.classList.remove('hidden');
+    const found = await scanSamsungTvs({ silent: false });
+
+    if (found.length === 1) {
+      await launchMirraOnSamsungTv({
+        ip: found[0].ip,
+        name: getTvDisplayLabel(found[0]),
+        paired: Boolean(found[0].paired),
+        fromCardButton: false
+      });
+    }
+  }
+
+  function closeTvLauncherModal() {
+    if (!tvLauncherModal) return;
+    editingNicknameIp = '';
+    tvLauncherModal.classList.add('hidden');
+    setTvLaunchStatus('');
+  }
+
+  if (btnAutoLaunchTv) {
+    btnAutoLaunchTv.addEventListener('click', openTvLauncherFlow);
+  }
+
+  if (btnDiscoverTvsPanel) {
+    btnDiscoverTvsPanel.addEventListener('click', () => {
+      editingNicknameIp = '';
+      setTvLaunchStatus('');
+      tvLauncherModal.classList.remove('hidden');
+      scanSamsungTvs({ silent: false });
+    });
+  }
+
+  if (btnRescanTvs) {
+    btnRescanTvs.addEventListener('click', () => {
+      editingNicknameIp = '';
+      setTvLaunchStatus('');
+      scanSamsungTvs({ silent: false });
+    });
+  }
+
+  if (btnCloseTvLauncher) {
+    btnCloseTvLauncher.addEventListener('click', closeTvLauncherModal);
+  }
+
+  if (tvLauncherModal) {
+    tvLauncherModal.addEventListener('click', (e) => {
+      if (e.target === tvLauncherModal) closeTvLauncherModal();
+    });
+  }
+
+  if (tvLaunchStatusBanner) {
+    tvLaunchStatusBanner.addEventListener('click', (e) => {
+      const imeBtn = e.target.closest('button[data-send-ime-ip]');
+      if (!imeBtn) return;
+      sendImeUrlToTv(imeBtn.dataset.sendImeIp, imeBtn.dataset.sendImeName || 'Smart TV');
+    });
+  }
+
+  if (discoveredTvsList) {
+    discoveredTvsList.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('button[data-edit-nick-ip]');
+      if (editBtn) {
+        const ip = editBtn.dataset.editNickIp;
+        editingNicknameIp = editingNicknameIp === ip ? '' : ip;
+        renderDiscoveredTvsModalList();
+        return;
+      }
+
+      const cancelBtn = e.target.closest('button[data-cancel-nick]');
+      if (cancelBtn) {
+        editingNicknameIp = '';
+        renderDiscoveredTvsModalList();
+        return;
+      }
+
+      const saveBtn = e.target.closest('button[data-save-nick-ip]');
+      if (saveBtn) {
+        const ip = saveBtn.dataset.saveNickIp;
+        const mac = saveBtn.dataset.saveNickMac || '';
+        const inputEl = discoveredTvsList.querySelector(
+          `input[data-nick-input-for="${CSS.escape(ip)}"]`
+        );
+        const val = inputEl ? inputEl.value : '';
+        saveTvNicknameRequest(ip, mac, val);
+        return;
+      }
+
+      const clearBtn = e.target.closest('button[data-clear-nick-ip]');
+      if (clearBtn) {
+        saveTvNicknameRequest(clearBtn.dataset.clearNickIp, clearBtn.dataset.clearNickMac || '', '');
+        return;
+      }
+
+      const launchBtn = e.target.closest('button[data-launch-tv-ip]');
+      if (launchBtn) {
+        launchMirraOnSamsungTv({
+          ip: launchBtn.dataset.launchTvIp,
+          name: launchBtn.dataset.launchTvName || 'Samsung TV',
+          paired: launchBtn.dataset.launchTvPaired === '1',
+          fromCardButton: false
+        });
+      }
+    });
+
+    discoveredTvsList.addEventListener('keydown', (e) => {
+      const inputEl = e.target.closest('input[data-nick-input-for]');
+      if (!inputEl) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const ip = inputEl.dataset.nickInputFor;
+        const tv = discoveredTvsCache.find((t) => t.ip === ip);
+        saveTvNicknameRequest(ip, (tv && tv.wifiMac) || '', inputEl.value);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        editingNicknameIp = '';
+        renderDiscoveredTvsModalList();
+      }
+    });
+  }
+
+  if (btnLaunchManualIp) {
+    btnLaunchManualIp.addEventListener('click', () => {
+      const manualIp = manualTvIpInput ? manualTvIpInput.value.trim() : '';
+      if (!manualIp) {
+        setTvLaunchStatus('Digite o endereço IP local da sua TV Samsung (ex: 192.168.1.50).', true);
+        return;
+      }
+      launchMirraOnSamsungTv({
+        ip: manualIp,
+        name: `Samsung TV (${manualIp})`,
+        paired: false,
+        fromCardButton: false
+      });
+    });
+  }
+
+  if (manualTvIpInput) {
+    manualTvIpInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        btnLaunchManualIp.click();
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tvLauncherModal && !tvLauncherModal.classList.contains('hidden')) {
+      closeTvLauncherModal();
+    }
+  });
+
   window.addEventListener('beforeunload', () => {
     if (localStream) {
       socket.emit('sender-stop-stream');
@@ -2201,5 +2779,7 @@
 
   loadSenderPrefs();
   renderLocalDeviceIdentity();
-  loadNetworkInfo();
+  loadNetworkInfo().then(() => {
+    scanSamsungTvs({ silent: true });
+  });
 })();

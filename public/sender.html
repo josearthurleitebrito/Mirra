@@ -215,10 +215,10 @@
                 <div class="field">
                   <label for="qualitySelect">Taxa de bits &amp; Perfil</label>
                   <select id="qualitySelect" class="m-select">
-                    <option value="1080p30_cinema" selected>1080p 30Hz · 10 Mbps (Filmes)</option>
-                    <option value="1080p60_game">1080p 60Hz · 14 Mbps (Fluido)</option>
-                    <option value="1080p30_sharp">1080p 30Hz · 8.5 Mbps (Texto)</option>
-                    <option value="720p60_light">720p 60Hz · 6 Mbps (Alcance)</option>
+                    <option value="1080p30_cinema" selected>1080p 30Hz · 9.5 Mbps (Filmes)</option>
+                    <option value="1080p60_game">1080p 60Hz · 13 Mbps (Fluido)</option>
+                    <option value="1080p30_sharp">1080p 30Hz · 9.5 Mbps (Texto)</option>
+                    <option value="720p60_light">720p 60Hz · 6.5 Mbps (Alcance)</option>
                   </select>
                 </div>
 
@@ -271,6 +271,11 @@
               </div>
             </div>
 
+            <button type="button" class="btn-auto-launch-tv" id="btnAutoLaunchTv" title="Descobrir sua TV Samsung na rede Wi-Fi e abrir o Mirra automaticamente sem digitar">
+              <svg class="m-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="7" y1="22" x2="17" y2="22"/><path d="M9 11l2.2 2.2L15.5 9"/></svg>
+              <span id="autoLaunchTvLabel">Detectar e Abrir na TV</span>
+            </button>
+
             <div class="url-pill-box">
               <code id="tvUrlText" aria-label="Endereço local">Carregando...</code>
               <button type="button" class="btn-copy" id="btnCopyUrl">Copiar</button>
@@ -307,7 +312,12 @@
                 <h2>Telas &amp; Receptores na Rede</h2>
                 <p class="panel-sub">Gerencie Smart TVs e aparelhos conectados ao endereço local</p>
               </div>
-              <span class="m-badge" id="receiversCountBadge">0 conectados</span>
+              <div class="dev-pills-group">
+                <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnDiscoverTvsPanel">
+                  Detectar Samsung TV
+                </button>
+                <span class="m-badge" id="receiversCountBadge">0 conectados</span>
+              </div>
             </div>
             <div id="receiversList" class="receivers-list">
               <p class="empty-state">Nenhum receptor conectado.</p>
@@ -503,6 +513,51 @@
             </button>
             <button type="button" class="m-btn m-btn-primary" id="btnConfirmSharePicker">
               Compartilhar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE DESCOBERTA E ABERTURA AUTOMÁTICA NA SAMSUNG TV (1 CLIQUE SEM DIGITAR) -->
+    <div class="share-modal-backdrop hidden" id="tvLauncherModal" role="dialog" aria-modal="true" aria-labelledby="tvLauncherTitle">
+      <div class="share-modal-dialog tv-launcher-dialog">
+        <div class="share-modal-head">
+          <div class="share-head-left">
+            <img src="/assets/icon.svg" alt="" width="32" height="32" />
+            <div>
+              <h2 id="tvLauncherTitle">Detectar e Abrir na Samsung TV</h2>
+              <p>Dê apelidos para identificar suas TVs e abra o navegador Samsung sem digitar no controle</p>
+            </div>
+          </div>
+
+          <div class="share-head-actions">
+            <button type="button" class="m-btn m-btn-secondary m-btn-sm" id="btnRescanTvs">
+              Buscar Novamente
+            </button>
+            <button type="button" class="adv-close-btn" id="btnCloseTvLauncher" aria-label="Fechar janela">&times;</button>
+          </div>
+        </div>
+
+        <div class="tv-launch-status hidden" id="tvLaunchStatusBanner" role="status" aria-live="polite"></div>
+
+        <div class="tv-discovered-list" id="discoveredTvsList"></div>
+
+        <div class="tv-manual-ip-bar">
+          <div class="tv-manual-texts">
+            <strong>Conectar direto pelo IP da TV</strong>
+            <small>Caso seu roteador isole a busca Wi-Fi, informe o IP uma única vez (salvo automaticamente)</small>
+          </div>
+          <div class="tv-manual-form">
+            <input
+              type="text"
+              class="share-search-input"
+              id="manualTvIpInput"
+              placeholder="Ex: 192.168.1.50"
+              aria-label="Endereço IP da Smart TV"
+            />
+            <button type="button" class="m-btn m-btn-primary m-btn-sm" id="btnLaunchManualIp">
+              Abrir na TV
             </button>
           </div>
         </div>

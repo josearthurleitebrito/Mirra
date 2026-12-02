@@ -79,9 +79,12 @@
   let senderSummary = null;
   let isStreamActive = false;
   let audioUnlockedByUser = false;
+  let explicitlyMutedByUser = false;
+  let autoGestureRequested = false;
   let mirrorToastDismissed = false;
   let wakeLockSentinel = null;
   let reconnectTimer = null;
+  let latencyMonitorTimer = null;
   let idleTimer = null;
   let muteToastTimer = null;
   let fitIndex = 0;
@@ -247,12 +250,22 @@
         continue;
       }
 
+      if (currentMedia === 'video' && line.startsWith('a=fmtp:')) {
+        const updatedVideoFmtp = line.replace(
+          /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
+          (_full, prefix, lvl) =>
+            `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
+        );
+        out.push(updatedVideoFmtp);
+        continue;
+      }
+
       if (currentMedia === 'audio' && line.startsWith('a=fmtp:')) {
         const m = line.match(/^a=fmtp:(\d+)\s+(.*)$/);
         if (m && opusPts.has(m[1])) {
           let params = m[2];
           if (!params.includes('stereo=')) {
-            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=256000;useinbandfec=1';
+            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=160000;ptime=10;minptime=10;usedtx=0';
           }
           out.push(`a=fmtp:${m[1]} ${params}`);
           continue;
@@ -455,14 +468,61 @@
     resetIdleAutoHide();
   }
 
+  function requestAutoGestureIfNeeded() {
+    if (
+      audioUnlockedByUser ||
+      explicitlyMutedByUser ||
+      autoGestureRequested ||
+      myDevice.isLocalhost ||
+      !pinOverlay.classList.contains('hidden') ||
+      !tvMenuPanel.classList.contains('hidden') ||
+      waitingOverlay.classList.contains('hidden')
+    ) {
+      return;
+    }
+
+    autoGestureRequested = true;
+    setTimeout(() => {
+      if (
+        !audioUnlockedByUser &&
+        !explicitlyMutedByUser &&
+        pinOverlay.classList.contains('hidden') &&
+        tvMenuPanel.classList.contains('hidden') &&
+        !waitingOverlay.classList.contains('hidden')
+      ) {
+        focusActivateButton();
+        socket.emit('tv-request-auto-gesture');
+      }
+    }, 380);
+  }
+
+  async function probeAutoplayAudioPermission() {
+    if (audioUnlockedByUser || explicitlyMutedByUser) return;
+    try {
+      const testAudio = new Audio(SILENT_WAV_DATA_URI);
+      testAudio.volume = 0.01;
+      await testAudio.play();
+      audioUnlockedByUser = true;
+      tvVideo.muted = false;
+      tvVideo.volume = volumePercent / 100;
+      updateOverlayUi();
+      emitTvState();
+    } catch (_err) {
+      // Navegador exige 1 clique/OK — aciona o clique automático via Samsung Remote se pareada
+      requestAutoGestureIfNeeded();
+    }
+  }
+
   async function tryPlayVideo() {
     if (!tvVideo.srcObject) return;
     acquireWakeLock();
 
-    if (audioUnlockedByUser) {
+    if (!explicitlyMutedByUser) {
+      tvVideo.muted = false;
       tvVideo.volume = volumePercent / 100;
       try {
         await tvVideo.play();
+        audioUnlockedByUser = true;
         updateOverlayUi();
         emitTvState();
         return;
@@ -477,9 +537,11 @@
     } catch (_err) {}
     updateOverlayUi();
     emitTvState();
+    requestAutoGestureIfNeeded();
   }
 
   async function unlockAudioAndFullscreen() {
+    explicitlyMutedByUser = false;
     audioUnlockedByUser = true;
     requestTvFullscreen();
     acquireWakeLock();
@@ -525,8 +587,96 @@
     }
   }
 
+  function applyZeroPlayoutDelay(targetPc) {
+    if (!targetPc || typeof targetPc.getReceivers !== 'function') return;
+    for (const receiver of targetPc.getReceivers()) {
+      try {
+        if ('playoutDelayHint' in receiver) {
+          receiver.playoutDelayHint = 0;
+        }
+        if ('jitterBufferTarget' in receiver) {
+          receiver.jitterBufferTarget = 0;
+        }
+      } catch (_err) {}
+    }
+  }
+
+  function stopLowLatencyMonitor() {
+    if (latencyMonitorTimer) {
+      clearInterval(latencyMonitorTimer);
+      latencyMonitorTimer = null;
+    }
+  }
+
+  /**
+   * Mantém jitterBuffer em 0ms nativamente no motor WebRTC (sem alterar playbackRate, que causava
+   * oscilação de FPS na TV) e só ressincroniza se o atraso real acumular > 900ms contínuos.
+   */
+  function startLowLatencyMonitor(targetPc) {
+    stopLowLatencyMonitor();
+
+    let prevJbDelay = 0;
+    let prevJbEmitted = 0;
+    let highLagStreak = 0;
+    let lastHardFlushAt = 0;
+
+    latencyMonitorTimer = setInterval(async () => {
+      if (pc !== targetPc || isPaused || !tvVideo.srcObject || tvVideo.paused) return;
+
+      applyZeroPlayoutDelay(targetPc);
+
+      try {
+        if (tvVideo.buffered && tvVideo.buffered.length > 0) {
+          const end = tvVideo.buffered.end(tvVideo.buffered.length - 1);
+          if (end - tvVideo.currentTime > 0.65) {
+            tvVideo.currentTime = Math.max(0, end - 0.04);
+          }
+        }
+      } catch (_err) {}
+
+      if (typeof targetPc.getStats !== 'function') return;
+
+      try {
+        const stats = await targetPc.getStats();
+        let jbMs = 0;
+
+        stats.forEach((rep) => {
+          if (rep.type === 'inbound-rtp' && rep.kind === 'video') {
+            const totalDelay = rep.jitterBufferDelay || 0;
+            const totalEmitted = rep.jitterBufferEmittedCount || 0;
+            const dDelay = totalDelay - prevJbDelay;
+            const dEmitted = totalEmitted - prevJbEmitted;
+            prevJbDelay = totalDelay;
+            prevJbEmitted = totalEmitted;
+
+            if (dEmitted > 0 && dDelay >= 0) {
+              jbMs = (dDelay / dEmitted) * 1000;
+            }
+          }
+        });
+
+        if (jbMs > 900) {
+          highLagStreak += 1;
+        } else {
+          highLagStreak = 0;
+        }
+
+        const now = Date.now();
+        if (highLagStreak >= 3 && now - lastHardFlushAt > 12000) {
+          highLagStreak = 0;
+          lastHardFlushAt = now;
+          const liveStream = tvVideo.srcObject;
+          tvVideo.srcObject = null;
+          tvVideo.srcObject = liveStream;
+          await tvVideo.play().catch(() => {});
+        }
+      } catch (_err) {}
+    }, 2000);
+  }
+
   function cleanupPeerConnection(resetUi = true) {
     clearReconnectTimer();
+    stopLowLatencyMonitor();
 
     if (pc) {
       pc.ontrack = null;
@@ -629,6 +779,7 @@
     if (sender) senderSummary = sender;
     if (!isSenderStreaming) isStreamActive = false;
     updateOverlayUi();
+    probeAutoplayAudioPermission();
   });
 
   socket.on('sender-info', (sender) => {
@@ -638,6 +789,7 @@
 
   socket.on('remote-set-mute', async ({ muted }) => {
     const targetMuted = Boolean(muted);
+    explicitlyMutedByUser = targetMuted;
     if (targetMuted) {
       tvVideo.muted = true;
       showTemporaryMuteFeedback(true);
@@ -652,6 +804,7 @@
         } catch (_err) {
           tvVideo.muted = true;
           audioUnlockedByUser = false;
+          requestAutoGestureIfNeeded();
         }
       } else {
         showTemporaryMuteFeedback(false);
@@ -730,6 +883,8 @@
       }
 
       isStreamActive = true;
+      applyZeroPlayoutDelay(currentPc);
+      startLowLatencyMonitor(currentPc);
       tryPlayVideo();
     };
 
@@ -812,11 +967,19 @@
 
   btnCloseMenu.addEventListener('click', closeMenu);
 
+  waitingOverlay.addEventListener('click', (e) => {
+    if (e.target === btnActivate || btnActivate.contains(e.target)) return;
+    if (!audioUnlockedByUser && !explicitlyMutedByUser && pinOverlay.classList.contains('hidden')) {
+      unlockAudioAndFullscreen();
+    }
+  });
+
   btnMenuMute.addEventListener('click', async () => {
     if (tvVideo.muted) {
       await unlockAudioAndFullscreen();
       showTemporaryMuteFeedback(false);
     } else {
+      explicitlyMutedByUser = true;
       tvVideo.muted = true;
       renderDeviceIdentities();
       emitTvState();

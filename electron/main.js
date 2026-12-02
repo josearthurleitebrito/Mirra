@@ -14,6 +14,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 // Otimizações de baixa latência e captura moderna WGC/DXGI no Windows
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch(
   'enable-features',
   'AllowWgcDesktopCapturer,AllowWgcScreenCapturer,AllowWgcWindowCapturer'
@@ -203,7 +204,6 @@ function registerCaptureHandlers() {
     async (request, callback) => {
       try {
         const selection = pendingSelection;
-        pendingSelection = null;
 
         const sources = await desktopCapturer.getSources({
           types: ['screen', 'window'],
@@ -222,7 +222,7 @@ function registerCaptureHandlers() {
 
         const response = { video: chosen };
         const wantAudio = selection ? Boolean(selection.includeAudio) : true;
-        if (wantAudio && request.audioRequested) {
+        if (wantAudio && request.audioRequested !== false) {
           response.audio = 'loopback';
         }
 
