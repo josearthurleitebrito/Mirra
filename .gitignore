@@ -9,7 +9,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Ambiente e SO
+# Ambiente, Tokens Locais e SO
+.mirra-tv-tokens.json
 .env
 .env.*
 .DS_Store

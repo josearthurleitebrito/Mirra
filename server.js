@@ -7,6 +7,15 @@ const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
+const {
+  discoverSamsungTvs,
+  launchUrlOnSamsungTv,
+  sendUrlTextToSamsungTv,
+  sendRemoteKeyToSamsungTv,
+  setTvNickname,
+  getSavedTvInfoByIp,
+  cancelImeWatchForIp
+} = require('./samsung-tv');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST_NAME = os.hostname();
@@ -267,6 +276,12 @@ app.post('/api/open-desktop-app', (req, res) => {
   }
 
   try {
+    const vbsLauncher = path.join(__dirname, 'Iniciar-Mirra-Silencioso.vbs');
+    if (process.platform === 'win32' && fs.existsSync(vbsLauncher)) {
+      execFile('explorer.exe', [vbsLauncher]);
+      return res.json({ ok: true });
+    }
+
     const electronBinary = require('electron');
     const mainScript = path.join(__dirname, 'electron', 'main.js');
     const cleanEnv = { ...process.env };
@@ -282,6 +297,120 @@ app.post('/api/open-desktop-app', (req, res) => {
     return res.json({ ok: true });
   } catch (_err) {
     return res.status(500).json({ error: 'Não foi possível iniciar o App Desktop do Mirra.' });
+  }
+});
+
+/**
+ * Descobre automaticamente Smart TVs Samsung (Tizen) na rede local (SSDP + API 8001).
+ * Permitido exclusivamente a partir do próprio PC Host.
+ */
+app.get('/api/discover-tvs', async (req, res) => {
+  if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'Permitido apenas no próprio PC local.' });
+  }
+
+  try {
+    const interfaces = listNetworkInterfaces();
+    const defaultIp = interfaces.length > 0 ? interfaces[0].ip : '127.0.0.1';
+    const activeLocalIp =
+      req.query.ip && interfaces.some((item) => item.ip === req.query.ip)
+        ? String(req.query.ip)
+        : defaultIp;
+
+    const tvs = await discoverSamsungTvs(activeLocalIp);
+    return res.json({ tvs, localIp: activeLocalIp });
+  } catch (err) {
+    return res.status(500).json({ error: String(err.message || 'Falha ao buscar TVs na rede.') });
+  }
+});
+
+/**
+ * Envia comando via rede local para acordar (Wake-on-LAN) e abrir automaticamente o navegador
+ * da Smart TV Samsung já no endereço /tv do Mirra, sem digitar nada no controle remoto.
+ */
+app.post('/api/launch-tv', async (req, res) => {
+  if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'Permitido apenas no próprio PC local.' });
+  }
+
+  const tvIp = req.body && req.body.tvIp ? String(req.body.tvIp).trim() : '';
+  if (!tvIp) {
+    return res.status(400).json({ error: 'Informe o IP da Smart TV.' });
+  }
+
+  const interfaces = listNetworkInterfaces();
+  const defaultIp = interfaces.length > 0 ? interfaces[0].ip : '127.0.0.1';
+  const activeLocalIp =
+    req.body &&
+    req.body.localIp &&
+    interfaces.some((item) => item.ip === req.body.localIp)
+      ? String(req.body.localIp)
+      : defaultIp;
+
+  const targetUrl = `http://${activeLocalIp}:${PORT}/tv`;
+
+  try {
+    const result = await launchUrlOnSamsungTv({ tvIp, targetUrl });
+    return res.json({ ...result, targetUrl });
+  } catch (err) {
+    return res.status(502).json({
+      error: String(err.message || 'Não foi possível abrir o endereço na Smart TV.')
+    });
+  }
+});
+
+/**
+ * Define ou remove um apelido amigável para uma Smart TV (ex: "TV do Quarto", "TV da Sala").
+ */
+app.post('/api/tv-nickname', (req, res) => {
+  if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'Permitido apenas no próprio PC local.' });
+  }
+
+  const tvIp = req.body && req.body.tvIp ? String(req.body.tvIp).trim() : '';
+  const wifiMac = req.body && req.body.wifiMac ? String(req.body.wifiMac).trim() : '';
+  const nickname = req.body && typeof req.body.nickname === 'string' ? req.body.nickname : '';
+
+  try {
+    const result = setTvNickname({ tvIp, wifiMac, nickname });
+    broadcastDevicesState();
+    return res.json(result);
+  } catch (err) {
+    return res.status(400).json({ error: String(err.message || 'Falha ao salvar apelido.') });
+  }
+});
+
+/**
+ * Envia automaticamente a URL do Mirra + Enter para o teclado virtual aberto na Samsung TV.
+ */
+app.post('/api/send-tv-url', async (req, res) => {
+  if (!isRequestFromThisMachine(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'Permitido apenas no próprio PC local.' });
+  }
+
+  const tvIp = req.body && req.body.tvIp ? String(req.body.tvIp).trim() : '';
+  if (!tvIp) {
+    return res.status(400).json({ error: 'Informe o IP da Smart TV.' });
+  }
+
+  const interfaces = listNetworkInterfaces();
+  const defaultIp = interfaces.length > 0 ? interfaces[0].ip : '127.0.0.1';
+  const activeLocalIp =
+    req.body &&
+    req.body.localIp &&
+    interfaces.some((item) => item.ip === req.body.localIp)
+      ? String(req.body.localIp)
+      : defaultIp;
+
+  const targetUrl = `http://${activeLocalIp}:${PORT}/tv`;
+
+  try {
+    const result = await sendUrlTextToSamsungTv({ tvIp, targetUrl });
+    return res.json({ ...result, targetUrl });
+  } catch (err) {
+    return res.status(502).json({
+      error: String(err.message || 'Não foi possível preencher o link na Smart TV.')
+    });
   }
 });
 
@@ -440,8 +569,16 @@ function getPublicSenderSummary() {
 }
 
 function broadcastDevicesState() {
-  const allTvs = Array.from(tvClients.values());
-  const authorizedTvs = getAuthorizedTvs();
+  const enrichWithNickname = (tv) => {
+    const saved = getSavedTvInfoByIp(tv.rawIp || tv.ip);
+    return {
+      ...tv,
+      nickname: saved && saved.nickname ? saved.nickname : ''
+    };
+  };
+
+  const allTvs = Array.from(tvClients.values()).map(enrichWithNickname);
+  const authorizedTvs = getAuthorizedTvs().map(enrichWithNickname);
   const senderSummary = getPublicSenderSummary();
 
   if (senderSocketId) {
@@ -673,7 +810,23 @@ io.on('connection', (socket) => {
   });
 
   // --- RECEPTOR (SMART TV) ---
+  let autoGestureSentForSocket = false;
+
+  socket.on('tv-request-auto-gesture', () => {
+    if (autoGestureSentForSocket || isLocalClient || !clientIp) return;
+    const tv = tvClients.get(socket.id);
+    if (securityPinEnabled && (!tv || !tv.authorized)) return;
+
+    autoGestureSentForSocket = true;
+    setTimeout(() => {
+      sendRemoteKeyToSamsungTv({ tvIp: clientIp, key: 'KEY_ENTER' }).catch(() => {});
+    }, 450);
+  });
+
   socket.on('register-tv', (payload = {}) => {
+    if (clientIp) {
+      cancelImeWatchForIp(clientIp);
+    }
     const preAuthorized =
       !securityPinEnabled ||
       isLocalClient ||

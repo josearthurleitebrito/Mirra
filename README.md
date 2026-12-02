@@ -29,6 +29,7 @@ Endereços exibidos ao iniciar:
 
 ## Recursos Principais
 
+- **Abertura em 1 Clique na Smart TV Samsung (Zero Digitação):** botão **Detectar e Abrir na TV** varre a rede Wi-Fi (SSDP + API Tizen), acorda a TV via Wake-on-LAN e abre automaticamente o navegador Tizen direto em `/tv` (pede **Permitir** no controle apenas na 1ª vez e salva o token localmente).
 - **Perfis Otimizados + Memória (`localStorage`):** *1080p · 30 Hz (Filmes)*, *1080p · 60 Hz (Baixa Latência)*, *Nitidez Texto* e *Alcance Wi-Fi*, salvando automaticamente suas preferências e exibindo telemetria ao vivo a cada 1s (**FPS**, **Mbps**, **RTT** e **Codec**).
 - **Troca Instantânea de Tela (`replaceTrack`):** botão **Trocar Tela** permite alternar entre monitores, janelas ou abas sem desconectar a TV nem sair da tela cheia.
 - **Controle do Player do PC + TV pelo Celular (`/remote`):** instalável na tela inicial do celular (PWA), controla o player do Windows (**Play/Pause**, **-10s**, **+10s**, **Tela Cheia [F]**) e a Smart TV (**Volume**, **Mudo**, **Pausa**, **Modo Áudio OLED** e **Corte 21:9**).
