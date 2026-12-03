@@ -11,35 +11,35 @@
       width: 1920,
       height: 1080,
       frameRate: 30,
-      minKbps: 4_000,
-      startKbps: 7_000,
-      maxKbps: 9_500,
-      maxBitrate: 9_500_000,
-      degradation: 'maintain-resolution',
-      contentHint: ''
+      minKbps: 600,
+      startKbps: 2_500,
+      maxKbps: 4_000,
+      maxBitrate: 4_000_000,
+      degradation: 'maintain-framerate',
+      contentHint: 'motion'
     },
     '1080p60_game': {
       label: '1080p 60fps Baixa Latência',
       width: 1920,
       height: 1080,
       frameRate: 60,
-      minKbps: 5_000,
-      startKbps: 8_500,
-      maxKbps: 13_000,
-      maxBitrate: 13_000_000,
-      degradation: 'maintain-resolution',
-      contentHint: ''
+      minKbps: 800,
+      startKbps: 3_000,
+      maxKbps: 5_000,
+      maxBitrate: 5_000_000,
+      degradation: 'maintain-framerate',
+      contentHint: 'motion'
     },
     '1080p30_sharp': {
       label: '1080p 30fps Nítido',
       width: 1920,
       height: 1080,
       frameRate: 30,
-      minKbps: 4_000,
-      startKbps: 7_000,
-      maxKbps: 9_500,
-      maxBitrate: 9_500_000,
-      degradation: 'maintain-resolution',
+      minKbps: 600,
+      startKbps: 2_800,
+      maxKbps: 4_500,
+      maxBitrate: 4_500_000,
+      degradation: 'balanced',
       contentHint: 'detail'
     },
     '720p60_light': {
@@ -47,12 +47,12 @@
       width: 1280,
       height: 720,
       frameRate: 60,
-      minKbps: 2_500,
-      startKbps: 4_500,
-      maxKbps: 6_500,
-      maxBitrate: 6_500_000,
-      degradation: 'maintain-resolution',
-      contentHint: ''
+      minKbps: 400,
+      startKbps: 1_800,
+      maxKbps: 2_800,
+      maxBitrate: 2_800_000,
+      degradation: 'maintain-framerate',
+      contentHint: 'motion'
     }
   };
 
@@ -337,7 +337,7 @@
     });
   }
 
-  const SENDER_PREFS_KEY = 'mirra_sender_prefs_v3';
+  const SENDER_PREFS_KEY = 'mirra_sender_prefs_v4';
 
   function saveSenderPrefs() {
     try {
@@ -783,8 +783,8 @@
   }
 
   /**
-   * Pontua perfis H.264 priorizando codificação via GPU de hardware no Windows (NVENC / AMF / QuickSync):
-   * Constrained High (640c — zero B-frames + hardware) > Main (4d00) > Baseline de hardware (4200) > 42e0 (OpenH264 CPU).
+   * Pontua perfis H.264 priorizando Baseline / Constrained Baseline (4200 / 42e0 — zero B-frames e zero
+   * fila de reordenação DPB no decodificador de hardware da Smart TV) e Main (4d00), deixando High por último.
    */
   function scoreH264Codec(codec) {
     const fmtp = (codec.sdpFmtpLine || '').toLowerCase();
@@ -800,16 +800,14 @@
       const constraintHex = match[2].toLowerCase();
       const levelIdc = parseInt(match[3], 16);
 
-      if (profileHex === '64' && constraintHex !== '00') {
-        score += 380; // Constrained High (GPU Hardware + zero B-frames)
+      if (profileHex === '42') {
+        score += 400; // Baseline / Constrained Baseline: 100% hardware na TV + zero atraso de DPB
       } else if (profileHex === '4d') {
-        score += 320; // Main Profile (GPU Hardware)
-      } else if (profileHex === '42' && constraintHex === '00') {
-        score += 270; // Baseline Hardware
-      } else if (profileHex === '42') {
-        score += 210; // Constrained Baseline (OpenH264 fallback)
+        score += 320; // Main Profile
+      } else if (profileHex === '64' && constraintHex !== '00') {
+        score += 240; // Constrained High
       } else if (profileHex === '64') {
-        score += 120; // High irrestrito por último
+        score += 100; // High irrestrito por último (aloca DPB grande na TV)
       }
 
       score += levelIdc;
@@ -853,12 +851,12 @@
       h264Codecs.sort((a, b) => scoreH264Codec(b) - scoreH264Codec(a));
 
       let ordered = [];
-      if (choice === 'vp9' && vp9Codecs.length > 0) {
-        ordered = [...vp9Codecs, ...vp8Codecs, ...h264Codecs, ...otherCodecs, ...auxiliaryCodecs];
-      } else if (choice === 'h264' && h264Codecs.length > 0) {
-        ordered = [...h264Codecs, ...vp8Codecs, ...vp9Codecs, ...otherCodecs, ...auxiliaryCodecs];
+      if (choice === 'h264' && h264Codecs.length > 0) {
+        // Exclui VP8/VP9/AV1 quando H.264 é escolhido para impedir queda em decodificação por software na Smart TV
+        ordered = [...h264Codecs, ...auxiliaryCodecs];
+      } else if (choice === 'vp9' && vp9Codecs.length > 0) {
+        ordered = [...vp9Codecs, ...h264Codecs, ...vp8Codecs, ...otherCodecs, ...auxiliaryCodecs];
       } else if (vp8Codecs.length > 0) {
-        // VP8 possui o controle de quadros 60fps e recuperação de pacotes mais estável do Chromium
         ordered = [...vp8Codecs, ...h264Codecs, ...vp9Codecs, ...otherCodecs, ...auxiliaryCodecs];
       } else {
         return false;
@@ -879,7 +877,7 @@
    * Ajusta b=AS e x-google-start/max-bitrate de forma limpa (sem x-google-min-bitrate alto
    * que causava enchimento artificial de pacotes UDP e artefatos na imagem).
    */
-  function enhanceOfferSdp(sdp, preset) {
+  function enhanceOfferSdp(sdp, preset, { promoteLevel42 = false } = {}) {
     if (!sdp) return sdp;
 
     const lines = sdp.split('\r\n');
@@ -912,9 +910,8 @@
         if (lines[i + 1] && lines[i + 1].startsWith('c=')) {
           out.push(lines[++i]);
         }
-        if (!lines[i + 1] || !lines[i + 1].startsWith('b=AS:')) {
-          out.push(`b=AS:${preset.maxKbps}`);
-        }
+        out.push(`b=AS:${preset.maxKbps}`);
+        out.push(`b=TIAS:${preset.maxBitrate}`);
         continue;
       }
 
@@ -930,15 +927,22 @@
         continue;
       }
 
+      if (currentMedia === 'video' && (line.startsWith('b=AS:') || line.startsWith('b=TIAS:'))) {
+        continue;
+      }
+
       if (currentMedia === 'video' && line.startsWith('a=fmtp:')) {
         const m = line.match(/^a=fmtp:(\d+)\s+(.*)$/);
         if (m && videoCodecPts.has(m[1]) && !m[2].includes('apt=')) {
           existingFmtpPts.add(m[1]);
-          let params = m[2].replace(
-            /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
-            (_full, prefix, lvl) =>
-              `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
-          );
+          let params = m[2];
+          if (promoteLevel42) {
+            params = params.replace(
+              /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
+              (_full, prefix, lvl) =>
+                `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
+            );
+          }
           if (!params.includes('level-asymmetry-allowed')) {
             params += ';level-asymmetry-allowed=1';
           }
@@ -955,7 +959,7 @@
         if (m && opusPts.has(m[1])) {
           let params = m[2];
           if (!params.includes('stereo=')) {
-            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=160000;ptime=10;minptime=10;usedtx=0';
+            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=160000;usedtx=0';
           }
           out.push(`a=fmtp:${m[1]} ${params}`);
           continue;
@@ -982,8 +986,8 @@
     return out.join('\r\n');
   }
 
-  async function tuneSenderBitrate(pc) {
-    const preset = getActivePreset();
+  async function tuneSenderBitrate(pc, presetOverride = null) {
+    const preset = presetOverride || getActivePreset();
 
     for (const sender of pc.getSenders()) {
       if (!sender.track || typeof sender.getParameters !== 'function') continue;
@@ -995,10 +999,14 @@
         }
 
         if (sender.track.kind === 'video') {
-          params.degradationPreference = 'maintain-resolution';
+          params.degradationPreference = preset.degradation || 'maintain-framerate';
           params.encodings[0].maxBitrate = preset.maxBitrate;
           params.encodings[0].maxFramerate = preset.frameRate;
-          params.encodings[0].scaleResolutionDownBy = 1.0;
+          if (preset.degradation === 'maintain-resolution') {
+            params.encodings[0].scaleResolutionDownBy = 1.0;
+          } else {
+            delete params.encodings[0].scaleResolutionDownBy;
+          }
           params.encodings[0].priority = 'high';
           params.encodings[0].networkPriority = 'high';
         } else if (sender.track.kind === 'audio') {
@@ -1235,7 +1243,6 @@
   async function lockTrackHighFramerate(videoTrack, preset) {
     if (!videoTrack || typeof videoTrack.applyConstraints !== 'function') return;
 
-    // Define teto de FPS e resolução sem forçar frameRate.min (evita duplicação contínua de quadros parados)
     try {
       await videoTrack.applyConstraints({
         width: { ideal: preset.width, max: preset.width },
@@ -1486,9 +1493,7 @@
   }
 
   function openCustomSharePicker(defaultWantAudio) {
-    // Em navegadores comuns (Chrome/Edge), pula o seletor intermediário sem preview
-    // e abre direto a seleção nativa em 1 clique; no App Desktop do Mirra usa o modal próprio com miniaturas ao vivo!
-    if (!sharePickerModal || !isMirraDesktop) {
+    if (!sharePickerModal) {
       return Promise.resolve({
         mode: 'browser',
         displaySurface: 'monitor',
@@ -2068,14 +2073,18 @@
 
       function drawFrame() {
         if (!animActive) return;
-        tick = (tick + 14) % 1920;
-        ctx.fillStyle = '#0b1318';
+        tick = (tick + 37) % 1920;
+        ctx.fillStyle = '#09090d';
         ctx.fillRect(0, 0, 1920, 1080);
-        ctx.fillStyle = '#e09f5a';
-        ctx.fillRect(tick, 220, 360, 640);
+        for (let i = 0; i < 90; i++) {
+          ctx.fillStyle = `hsl(${(tick + i * 19) % 360}, 65%, ${30 + (i % 40)}%)`;
+          const x = (tick * ((i % 5) + 1) + i * 97) % 1920;
+          const y = (tick * 2 + i * 53) % 1080;
+          ctx.fillRect(x, y, 74, 48);
+        }
       }
       drawFrame();
-      const drawTimer = setInterval(drawFrame, 16);
+      const drawTimer = setInterval(drawFrame, 15);
 
       const synthStream = canvas.captureStream(60);
       const pcSender = new RTCPeerConnection(RTC_CONFIG);
@@ -2093,9 +2102,12 @@
 
       try {
         const preset = QUALITY_PRESETS['1080p60_game'];
-        for (const t of synthStream.getTracks()) pcSender.addTrack(t, synthStream);
+        for (const t of synthStream.getTracks()) {
+          if ('contentHint' in t) t.contentHint = preset.contentHint || 'motion';
+          pcSender.addTrack(t, synthStream);
+        }
         preferSelectedCodec(pcSender);
-        await tuneSenderBitrate(pcSender);
+        await tuneSenderBitrate(pcSender, preset);
 
         const offer = await pcSender.createOffer();
         const enhancedOffer = enhanceOfferSdp(offer.sdp, preset);
@@ -2104,13 +2116,13 @@
 
         const answer = await pcReceiver.createAnswer();
         await pcReceiver.setLocalDescription(answer);
-        const upgradedAns = upgradeAnswerSdpToLevel42(answer.sdp);
+        const upgradedAns = enhanceRemoteAnswerSdp(answer.sdp, preset);
         try {
           await pcSender.setRemoteDescription({ type: answer.type, sdp: upgradedAns });
         } catch (_e) {
           await pcSender.setRemoteDescription(answer);
         }
-        await tuneSenderBitrate(pcSender);
+        await tuneSenderBitrate(pcSender, preset);
 
         await new Promise((r) => setTimeout(r, 1200));
         const s1 = await pcSender.getStats();
@@ -2230,13 +2242,13 @@
     }
   });
 
-  function upgradeAnswerSdpToLevel42(sdp) {
+  /**
+   * Injeta Level 4.2 (2a), b=AS/b=TIAS e x-google-min/start/max-bitrate diretamente no SDP Answer
+   * remoto antes de pc.setRemoteDescription(), que é onde o RtpBitrateConfigurator do Chromium lê o bitrate inicial!
+   */
+  function enhanceRemoteAnswerSdp(sdp, preset) {
     if (!sdp) return sdp;
-    return sdp.replace(
-      /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
-      (_full, prefix, lvl) =>
-        `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
-    );
+    return enhanceOfferSdp(sdp, preset || getActivePreset(), { promoteLevel42: true });
   }
 
   socket.on('webrtc-answer', async ({ tvId, tvIp, sdp }) => {
@@ -2244,7 +2256,7 @@
     if (!pc || !sdp) return;
 
     try {
-      const upgradedSdp = upgradeAnswerSdpToLevel42(sdp.sdp);
+      const upgradedSdp = enhanceRemoteAnswerSdp(sdp.sdp, getActivePreset());
       try {
         await pc.setRemoteDescription(new RTCSessionDescription({ type: sdp.type, sdp: upgradedSdp }));
       } catch (_levelErr) {

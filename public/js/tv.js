@@ -230,7 +230,8 @@
         if (lines[i + 1] && lines[i + 1].startsWith('c=')) {
           out.push(lines[++i]);
         }
-        out.push('b=AS:16000');
+        out.push('b=AS:6000');
+        out.push('b=TIAS:6000000');
         continue;
       }
 
@@ -251,12 +252,11 @@
       }
 
       if (currentMedia === 'video' && line.startsWith('a=fmtp:')) {
-        const updatedVideoFmtp = line.replace(
-          /profile-level-id=([0-9a-f]{4})([0-9a-f]{2})/gi,
-          (_full, prefix, lvl) =>
-            `profile-level-id=${prefix}${parseInt(lvl, 16) < 0x2a ? '2a' : lvl}`
-        );
-        out.push(updatedVideoFmtp);
+        let params = line;
+        if (!params.includes('level-asymmetry-allowed')) {
+          params += ';level-asymmetry-allowed=1';
+        }
+        out.push(params);
         continue;
       }
 
@@ -265,7 +265,7 @@
         if (m && opusPts.has(m[1])) {
           let params = m[2];
           if (!params.includes('stereo=')) {
-            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=160000;ptime=10;minptime=10;usedtx=0';
+            params += ';stereo=1;sprop-stereo=1;maxaveragebitrate=160000;usedtx=0';
           }
           out.push(`a=fmtp:${m[1]} ${params}`);
           continue;
@@ -587,20 +587,6 @@
     }
   }
 
-  function applyZeroPlayoutDelay(targetPc) {
-    if (!targetPc || typeof targetPc.getReceivers !== 'function') return;
-    for (const receiver of targetPc.getReceivers()) {
-      try {
-        if ('playoutDelayHint' in receiver) {
-          receiver.playoutDelayHint = 0;
-        }
-        if ('jitterBufferTarget' in receiver) {
-          receiver.jitterBufferTarget = 0;
-        }
-      } catch (_err) {}
-    }
-  }
-
   function stopLowLatencyMonitor() {
     if (latencyMonitorTimer) {
       clearInterval(latencyMonitorTimer);
@@ -609,8 +595,9 @@
   }
 
   /**
-   * Mantém jitterBuffer em 0ms nativamente no motor WebRTC (sem alterar playbackRate, que causava
-   * oscilação de FPS na TV) e só ressincroniza se o atraso real acumular > 900ms contínuos.
+   * Preserva o sincronizador nativo A/V (Lip-Sync por RTCP Sender Reports no mesmo MediaStream)
+   * sem forçar playoutDelayHint = 0 (que fazia o áudio sair solto na frente e o vídeo engasgar).
+   * Atua apenas como guardião contra atrasos acumulados extremos (> 1.4s contínuos).
    */
   function startLowLatencyMonitor(targetPc) {
     stopLowLatencyMonitor();
@@ -623,13 +610,11 @@
     latencyMonitorTimer = setInterval(async () => {
       if (pc !== targetPc || isPaused || !tvVideo.srcObject || tvVideo.paused) return;
 
-      applyZeroPlayoutDelay(targetPc);
-
       try {
         if (tvVideo.buffered && tvVideo.buffered.length > 0) {
           const end = tvVideo.buffered.end(tvVideo.buffered.length - 1);
-          if (end - tvVideo.currentTime > 0.65) {
-            tvVideo.currentTime = Math.max(0, end - 0.04);
+          if (end - tvVideo.currentTime > 1.2) {
+            tvVideo.currentTime = Math.max(0, end - 0.08);
           }
         }
       } catch (_err) {}
@@ -655,14 +640,14 @@
           }
         });
 
-        if (jbMs > 900) {
+        if (jbMs > 1400) {
           highLagStreak += 1;
         } else {
           highLagStreak = 0;
         }
 
         const now = Date.now();
-        if (highLagStreak >= 3 && now - lastHardFlushAt > 12000) {
+        if (highLagStreak >= 3 && now - lastHardFlushAt > 15000) {
           highLagStreak = 0;
           lastHardFlushAt = now;
           const liveStream = tvVideo.srcObject;
@@ -671,7 +656,7 @@
           await tvVideo.play().catch(() => {});
         }
       } catch (_err) {}
-    }, 2000);
+    }, 3000);
   }
 
   function cleanupPeerConnection(resetUi = true) {
@@ -883,7 +868,6 @@
       }
 
       isStreamActive = true;
-      applyZeroPlayoutDelay(currentPc);
       startLowLatencyMonitor(currentPc);
       tryPlayVideo();
     };
